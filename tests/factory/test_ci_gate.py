@@ -530,7 +530,15 @@ class FakeGitHub:
     def pull_head_repo(self, repo, number):
         return self._head_repo
 
+    def open_issues_labelled(self, repo, label):
+        return [900]
+
+    def create_issue(self, repo, title, body_file, labels):
+        return 900
+
     def pr_comments(self, repo, number):
+        if number == 900:
+            return []
         return list(self._thread)
 
     def issue(self, repo, number):
@@ -538,6 +546,9 @@ class FakeGitHub:
 
     def comment(self, repo, number, path):
         body = path.read_text()
+        if number == 900:
+            self.signals = getattr(self, "signals", []) + [body]
+            return 1
         self.posted.append((number, body))
         comment_id = self._next
         self._thread.append({"id": comment_id, "body": body})
@@ -650,6 +661,10 @@ def test_apply_posts_the_finding_and_the_rework_labels(tmp_path):
     assert gh.added == ["factory:rework", "factory:rework-1"]
     assert gh.posted and "TestOnlyPostMessages" in gh.posted[0][1]
     assert gh.posted[0][0] == 118
+    assert len(gh.signals) == 1
+    assert "- Kind: rework" in gh.signals[0]
+    assert "check ai-gateway" in gh.signals[0]
+    assert "factory:signal rework-" in gh.signals[0]
 
 
 def test_a_lost_charge_is_rewritten_and_moves_no_labels(tmp_path):
@@ -735,3 +750,35 @@ def test_apply_second_time_does_not_charge_again(tmp_path):
     assert ci_gate.apply(ns, second) == 0
     assert second.added == [] and second.removed == []
     assert second.posted == []
+    assert not hasattr(second, "signals")
+
+
+def test_apply_a_failing_signal_write_changes_nothing_else(tmp_path):
+    import argparse
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "event.json").write_text(
+        json.dumps(
+            {
+                "conclusion": "failure",
+                "event": "pull_request",
+                "head_branch": "factory/issue-114",
+                "head_sha": SHA,
+                "head_repo": REPO,
+                "repo": REPO,
+                "run_id": RUN,
+                "run_url": "https://example.test/run",
+                "failed_jobs": [{"name": "check x", "excerpt": "boom"}],
+            }
+        )
+    )
+    gh = FakeGitHub(_pr(), comments=[_pass()])
+
+    def down(*a):
+        raise ci_gate.GitHubError("down")
+
+    gh.open_issues_labelled = down
+    ns = argparse.Namespace(out=str(out), app_slug="travism26-factory")
+    assert ci_gate.apply(ns, gh) == 0
+    assert gh.added == ["factory:rework", "factory:rework-1"] and gh.posted

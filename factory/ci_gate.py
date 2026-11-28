@@ -34,7 +34,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from factory import claude
+from factory import claude, signals
 from factory.github import (
     REDACTED,
     GitHub,
@@ -629,7 +629,31 @@ def apply(args, gh: GitHub | None = None) -> int:
 
         queue_next(gh, event.repo, event.run_url)
     print(f"CI gate {decision.action}: {decision.reason}")
+    if decision.nonce and decision.action in ("rework", "human"):
+        _signal_charge(gh, event, decision)
     return 0
+
+
+def _signal_charge(gh: GitHub, event: GateEvent, decision: Decision) -> None:
+    """Best-effort Factory signals entry for a won charge. Runs last."""
+    after = [label for label in event.labels if label not in decision.remove] + list(
+        decision.add
+    )
+    jobs = event.failed_jobs or (FailedJob("CI", NO_FAILED_JOB),)
+    text = " | ".join(f"{job.name}: {job.excerpt}" for job in jobs)
+    signals.write(
+        gh,
+        event.repo,
+        signals.charge_event(
+            decision.action,
+            event.pr,
+            event.head_sha,
+            rework_round(after),
+            ticket=linked_ticket(event.body, event.repo),
+            run=event.run_url,
+            text=text,
+        ),
+    )
 
 
 def wait(

@@ -39,7 +39,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from factory import claude
+from factory import claude, signals
 from factory.github import (
     DOOR_FILE,
     DOOR_NOT_STATED,
@@ -962,6 +962,22 @@ def apply(args, gh: Any | None = None) -> int:
         )
     else:
         move_labels(gh, args.repo, args.pr, moves.add, moves.remove)
+        if nonce:
+            blocking = "; ".join(
+                f"{f.kind}: {f.description}" for f in findings.spec_findings if f.blocks
+            )
+            signals.write(
+                gh,
+                args.repo,
+                signals.charge_event(
+                    moves.outcome,
+                    args.pr,
+                    ctx["head_sha"],
+                    rework_round(labels_after),
+                    ticket=linked_ticket(pr.get("body") or "", args.repo),
+                    text=blocking or findings.spec_summary,
+                ),
+            )
     # Clearing in-progress is the CI gate's job. It checks the factory branch,
     # the App author and that this head is not already in a rework round.
     print(

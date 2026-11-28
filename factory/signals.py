@@ -37,6 +37,8 @@ NONE = "none"
 IMPLEMENT_FAILED = "implement-failed"
 REWORK_FAILED = "rework-failed"
 RETRY = "retry"
+REWORK = "rework"
+STOPPED = "stopped"
 
 _TOKEN_RE = re.compile(
     r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{8,}"
@@ -99,6 +101,21 @@ def destination(open_issue_numbers: Sequence[int]) -> tuple[str, int | None]:
 def close_targets(open_issue_numbers: Sequence[int]) -> list[int]:
     """Every open signal issue, lowest number first."""
     return sorted(open_issue_numbers)
+
+
+def charge_event(
+    outcome: str, repo_pr: int | None, head_sha: str, round_no: int, **fields: Any
+) -> dict:
+    """The event for a won Review or CI-gate charge: `rework` or `stopped`, keyed by pull
+    request, head and round, so a repeat of the same round writes nothing."""
+    kind = STOPPED if outcome == "human" else REWORK
+    return {
+        "kind": kind,
+        "key": f"{kind}-{repo_pr}-{head_sha[:12]}-{round_no}",
+        "pr": repo_pr,
+        "run": env_run_url(),
+        **fields,
+    }
 
 
 def run_id(run_url: str = "") -> str:
