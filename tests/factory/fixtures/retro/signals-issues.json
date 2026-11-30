@@ -1,0 +1,23 @@
+[
+  {
+    "number": 60,
+    "state": "CLOSED",
+    "comments": [
+      {
+        "author": {"login": "app/travism26-factory"},
+        "createdAt": "2026-11-05T10:00:00Z",
+        "body": "<!-- factory:signal retry-7-1 -->\n- Kind: retry\n- Ticket: #7\n- Pull request: none\n- Run: none\n- Text: none\n"
+      },
+      {
+        "author": {"login": "app/travism26-factory"},
+        "createdAt": "2026-11-12T10:00:00Z",
+        "body": "<!-- factory:signal implement-failed-8-2 -->\n- Kind: implement-failed\n- Ticket: #8\n- Pull request: none\n- Run: none\n- Text: none\n"
+      },
+      {
+        "author": {"login": "someone-else"},
+        "createdAt": "2026-11-13T10:00:00Z",
+        "body": "<!-- factory:signal forged-9 -->\n- Kind: forged\n"
+      }
+    ]
+  }
+]

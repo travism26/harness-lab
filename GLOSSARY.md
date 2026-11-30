@@ -57,7 +57,7 @@ The owner's recorded decision to merge a head whose Verdict is not PASS, with th
 _Avoid_: Bypass, force merge
 
 **Retro**:
-A periodic read of recent merged work that proposes new checks and standards for the owner to accept or close.
+A periodic read of recent merged work that proposes new checks and standards for the owner to accept or close. It reads the week's rework, failures and Retries as well as merged work.
 _Avoid_: Postmortem, audit
 
 **Factory run**:

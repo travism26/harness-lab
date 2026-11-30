@@ -17,14 +17,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from factory import collect_findings
+from factory import collect_findings, signals
 from factory.collect_findings import finding_line, findings_in, review_for_head
 from factory.github import REDACTED, GitHub, GitHubError, neutralize
 from factory.metrics import Facts
 from factory.override import parse_override
 from factory.record import TOKEN_RE
 from factory.review_pr import SPEC_KINDS, review_verdict
-from factory.switch_rule import default_app_slug
+from factory.switch_rule import default_app_slug, is_factory_app
 
 LABEL = "owner:retro"
 LEGACY_LABEL = "retro"
@@ -38,7 +38,7 @@ class RetroError(RuntimeError):
 
 class FixtureSource:
     """Facts read from a fixtures directory: `pr-<N>/{pr,pr-comments,pr-commits}.json`, and
-    optionally `retro-issues.json` and `standards-findings.json`."""
+    optionally `retro-issues.json`, `standards-findings.json` and `signals-issues.json`."""
 
     def __init__(self, directory: Path):
         if not directory.is_dir():
@@ -67,6 +67,9 @@ class FixtureSource:
     def standards_issue(self) -> dict | None:
         return self._json(self.directory / "standards-findings.json", None)
 
+    def signal_issues(self) -> list[dict]:
+        return self._json(self.directory / "signals-issues.json", [])
+
 
 class LiveSource:
     def __init__(self, gh: Any, repo: str):
@@ -91,6 +94,9 @@ class LiveSource:
 
     def commits(self, pr: int) -> list[dict]:
         return self.gh.pull_commits(self.repo, pr)
+
+    def signal_issues(self) -> list[dict]:
+        return self.gh.signal_issues(self.repo, signals.LABEL)
 
     def standards_issue(self) -> dict | None:
         issues = collect_findings._labelled(
@@ -128,6 +134,32 @@ def _owner_override(comments: Sequence[dict], owner: str) -> str | None:
 
 def _bullets(lines: Sequence[str]) -> str:
     return "\n".join(lines) if lines else "none"
+
+
+def _signal_lines(issues: Sequence[dict], app_slug: str, start: datetime) -> list[str]:
+    """One bullet per factory App comment that starts with the signal marker and is after
+    `start`, from open and closed issues alike."""
+    found = []
+    for issue in issues:
+        for comment in issue.get("comments") or []:
+            body = comment.get("body") or ""
+            login = (comment.get("author") or {}).get("login") or ""
+            created = comment.get("createdAt") or ""
+            if not body.startswith(signals.MARKER_PREFIX):
+                continue
+            if not is_factory_app(login, app_slug) or not created:
+                continue
+            if _when(created) <= start:
+                continue
+            fields = "; ".join(
+                neutralize(line).strip().removeprefix("- ")
+                for line in body.splitlines()[1:]
+                if line.strip()
+            )
+            found.append(
+                (_when(created), f"- #{int(issue['number'])} {created}: {fields}")
+            )
+    return [line for _, line in sorted(found, key=lambda f: f[0])]
 
 
 def build(source: Any, repo: str, app_slug: str, since: str | None) -> str:
@@ -175,6 +207,7 @@ def build(source: Any, repo: str, app_slug: str, since: str | None) -> str:
         standing = f"Issue #{int(issue['number'])}\n\n" + "\n".join(
             neutralize(p).strip() for p in parts if p.strip()
         )
+    signal_lines = _signal_lines(source.signal_issues(), app_slug, start)
     lines = [
         "# Retro report",
         "",
@@ -197,6 +230,9 @@ def build(source: Any, repo: str, app_slug: str, since: str | None) -> str:
         "",
         "## Standards findings",
         standing,
+        "",
+        "## Signals",
+        _bullets(signal_lines),
         "",
         "## Post-merge hand-fixes",
         "",
