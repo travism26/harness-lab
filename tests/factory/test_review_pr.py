@@ -114,7 +114,15 @@ class FakeGitHub:
     def issue(self, repo, number):
         return self._issue or {"labels": []}
 
+    def open_issues_labelled(self, repo, label):
+        return [900]
+
+    def create_issue(self, repo, title, body_file, labels):
+        return 900
+
     def pr_comments(self, repo, number):
+        if number == 900:
+            return []
         self._reads += 1
         thread = list(self._thread)
         if self.plant and self._reads > 1:
@@ -126,6 +134,9 @@ class FakeGitHub:
 
     def comment(self, repo, number, path):
         body = path.read_text()
+        if number == 900:
+            self.signals = getattr(self, "signals", []) + [body]
+            return 1
         self.comments.append(body)
         comment_id = self._next
         self._thread.append({"id": comment_id, "body": body})
@@ -391,6 +402,45 @@ def test_apply_posts_and_sends_to_rework(tmp_path):
         "factory:rework-2",
     ]
     assert "round 2 of 2" in gh.comments[0]
+    assert len(gh.signals) == 1
+    assert "- Kind: rework" in gh.signals[0]
+    assert "factory:signal rework-3-abc123-2" in gh.signals[0]
+
+
+def test_apply_stopped_writes_a_stopped_signal(tmp_path):
+    _write_review(tmp_path)
+    gh = FakeGitHub(_pr(labels=["factory:rework-2"]))
+    review_pr.apply(_args(tmp_path), gh)
+    assert "- Kind: stopped" in gh.signals[0]
+    assert "factory:signal stopped-3-abc123-2" in gh.signals[0]
+
+
+def test_apply_a_lost_charge_writes_no_signal(tmp_path, monkeypatch):
+    _write_review(tmp_path)
+    monkeypatch.setattr(review_pr, "charge_won", lambda *a: False)
+    gh = FakeGitHub(_pr())
+    review_pr.apply(_args(tmp_path), gh)
+    assert not hasattr(gh, "signals")
+
+
+def test_apply_a_join_writes_no_signal(tmp_path):
+    _write_review(tmp_path)
+    gate = review_pr.gate_line("abc123", True, "ci", nonce="ab12")
+    gh = FakeGitHub(_pr(), comments=[f"{review_pr.MARKER}\n{gate}\n"])
+    review_pr.apply(_args(tmp_path), gh)
+    assert not hasattr(gh, "signals")
+
+
+def test_apply_a_failing_signal_write_changes_nothing_else(tmp_path):
+    _write_review(tmp_path)
+    gh = FakeGitHub(_pr())
+
+    def boom(*a):
+        raise GitHubError("down")
+
+    gh.open_issues_labelled = boom
+    assert review_pr.apply(_args(tmp_path), gh) == 0
+    assert gh.added == ["factory:rework", "factory:rework-1"]
 
 
 def test_apply_on_a_moved_head_changes_no_labels(tmp_path):
