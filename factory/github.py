@@ -105,6 +105,27 @@ class GitHub:
         )
         return [i["number"] for i in json.loads(out)]
 
+    def signal_issues(self, repo: str, label: str) -> list[dict]:
+        """Open and closed issues with this label, each with its comments (`author.login`,
+        `createdAt`, `body`)."""
+        out = self._gh(
+            [
+                "issue",
+                "list",
+                "-R",
+                repo,
+                "--state",
+                "all",
+                "--label",
+                label,
+                "--limit",
+                "100",
+                "--json",
+                "number,state,comments",
+            ]
+        )
+        return json.loads(out)
+
     def create_issue(
         self, repo: str, title: str, body_file: Path, labels: tuple
     ) -> int:

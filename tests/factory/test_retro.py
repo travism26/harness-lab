@@ -144,3 +144,28 @@ def test_an_override_by_anyone_but_the_owner_does_not_count(capsys, tmp_path):
     )
     _, out = _run(capsys, "--fixtures", str(tmp_path / "f"), "--repo", "travism26/x")
     assert _section(out, "Merged with an Override").strip() == "none"
+
+
+def test_signals_print_only_app_entries_after_since_from_closed_issues(capsys):
+    _, out = _run(
+        capsys,
+        "--fixtures",
+        str(FIXTURES),
+        "--repo",
+        "travism26/x",
+        "--since",
+        "2026-11-10",
+    )
+    signals = _section(out, "Signals")
+    assert "implement-failed" in signals
+    assert "#60" in signals
+    assert "Kind: retry" not in signals
+    assert "forged" not in signals
+    assert "bare name" in _section(out, "Standards findings")
+
+
+def test_missing_signals_print_none(capsys, tmp_path):
+    shutil.copytree(FIXTURES, tmp_path / "f")
+    (tmp_path / "f" / "signals-issues.json").unlink()
+    _, out = _run(capsys, "--fixtures", str(tmp_path / "f"), "--repo", "travism26/x")
+    assert _section(out, "Signals").strip() == "none"

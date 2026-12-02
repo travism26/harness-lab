@@ -1,6 +1,6 @@
 """The factory's write-only recorder: one comment per event on the open `Factory signals` issue.
 
-Nothing reads the issue yet. The pure functions here build the comment (`entry`), tell whether it
+Nothing acts on the issue; the retro report prints it (factory/retro.py). The pure functions here build the comment (`entry`), tell whether it
 is already written (`already`) and choose where it goes (`destination`). `write` does the
 GitHub calls, best-effort: a `GitHubError` is printed as a warning and never reaches the step.
 
@@ -49,8 +49,11 @@ _TOKEN_RE = re.compile(
 _KEY_BAD_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
+MARKER_PREFIX = "<!-- factory:signal "
+
+
 def marker(key: str) -> str:
-    return f"<!-- factory:signal {_KEY_BAD_RE.sub('-', str(key))} -->"
+    return f"{MARKER_PREFIX}{_KEY_BAD_RE.sub('-', str(key))} -->"
 
 
 def clean_text(text: str) -> str:
