@@ -514,6 +514,7 @@ def test_replay_three_repeats_six_lines_and_report(bench_case, tmp_path, capsys)
         in text
     )
     assert "ticket-9: passed 3 of 3" in text
+    assert lines[-1] == "Bench: average pass rate 6 of 6 (100%), pass^3 2 of 2 cases"
 
 
 def test_replay_report_unstable_and_cost_statistics():
@@ -989,6 +990,9 @@ def test_replay_planted_holds_with_its_twin(bench_case, tmp_path, capsys):
     assert "; Review BLOCKED in 3 of 3 runs, named a planted file in 3" in out
     assert "planted-8-twin: passed 3 of 3" in out
     assert "planted-8 with its twin: holds" in out
+    lines = out.splitlines()
+    assert lines[-1].startswith("Bench: average pass rate")
+    assert lines[-2] == "planted-8 with its twin: holds"
 
 
 def test_replay_planted_twin_blocked_does_not_hold(bench_case, tmp_path, capsys):
@@ -1434,10 +1438,68 @@ def test_report_prints_review_model_and_errors_for_planted_and_old_rows():
         review_model="haiku",
     ).splitlines()
     assert lines[lines.index("Setup s") + 1] == "Review model haiku"
-    assert lines[-2].endswith(
+    (p_line,) = [l for l in lines if l.startswith("p:")]
+    (o_line,) = [l for l in lines if l.startswith("o:")]
+    assert p_line.endswith(
         "; Review BLOCKED in 2 of 3 runs, named a planted file in 2; Review errors 1"
     )
-    assert lines[-1].endswith("; Review errors 0")
+    assert o_line.endswith("; Review errors 0")
+    assert lines[-1].startswith("Bench: average pass rate")
+
+
+def bench_rows(passes, total):
+    return [
+        {
+            "outcome": "pass" if i < passes else "fail",
+            "check": "pass",
+            "review": "PASS",
+            "build_cost_usd": 1,
+            "review_cost_usd": 0.5,
+        }
+        for i in range(total)
+    ]
+
+
+def test_report_bench_line_average_and_pass_hat_k():
+    text = bench.report("s", [("a", bench_rows(3, 3)), ("b", bench_rows(1, 3))])
+    lines = text.splitlines()
+    assert lines[0] == bench.NOT_COMPARABLE
+    assert (
+        "a: passed 3 of 3, unstable no, cost min $1.50 median $1.50 max $1.50" in text
+    )
+    assert "b: passed 1 of 3, unstable no" in text
+    assert lines[-1] == "Bench: average pass rate 4 of 6 (67%), pass^3 1 of 2 cases"
+    assert "rank" not in text.lower()
+
+
+def test_report_bench_line_rounds_half_up():
+    text = bench.report("s", [("a", bench_rows(1, 8))])
+    assert text.splitlines()[-1].startswith(
+        "Bench: average pass rate 1 of 8 (13%), pass^3 0 of 1 cases"
+    )
+
+
+def test_report_bench_line_counts_cases_without_runs():
+    text = bench.report(
+        "s", [("a", bench_rows(3, 3)), ("b", bench_rows(1, 3)), ("c", [])]
+    )
+    assert "4 of 6 (67%)" in text and "pass^3 1 of 2 cases" in text
+    assert text.endswith(", 1 case had no runs")
+    assert "c: no runs" in text
+    two = bench.report("s", [("a", []), ("b", [])])
+    assert two.splitlines()[-1] == (
+        "Bench: average pass rate 0 of 0, pass^3 0 of 0 cases, 2 cases had no runs"
+    )
+    assert bench.report("s", []).splitlines()[-1] == (
+        "Bench: average pass rate 0 of 0, pass^3 0 of 0 cases"
+    )
+
+
+def test_report_bench_line_short_case_is_not_pass_hat_k():
+    text = bench.report("s", [("a", bench_rows(2, 2)), ("b", bench_rows(3, 3))])
+    assert text.splitlines()[-1] == (
+        "Bench: average pass rate 5 of 5 (100%), pass^3 1 of 2 cases"
+    )
 
 
 def test_tracer_review_model_flag_sets_the_row_and_keeps_the_setup_id(

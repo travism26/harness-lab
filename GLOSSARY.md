@@ -131,3 +131,11 @@ _Avoid_: Example, fixture, task, Pin
 **Bench run**:
 One execution of one Bench case under one Setup, in a scratch checkout, which opens no pull request.
 _Avoid_: Run, session, job
+
+**Average pass rate**:
+The Bench runs that passed, out of the Bench runs in one report. A Bench case with no Bench runs adds nothing to either count.
+_Avoid_: Pass rate, score, success rate
+
+**Pass^3**:
+The Bench cases in one report that passed on every repeat, out of the Bench cases that had a Bench run. The Bench repeats each Bench case three times. A Bench case with no Bench runs is left out. A Bench case repeated fewer times than that did not pass on every repeat.
+_Avoid_: pass@k, suite, rank

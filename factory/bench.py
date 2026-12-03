@@ -57,6 +57,7 @@ is written, even for a failed case, and non-zero when the ledger refuses.
 
 import argparse
 import json
+import math
 import os
 import re
 import shlex
@@ -860,7 +861,29 @@ def report(
             lines.append(
                 f"{name} with its twin: {'holds' if both else 'does not hold'}"
             )
+    lines.append(_bench_line(results, repeats))
     return "\n".join(lines)
+
+
+def _bench_line(results: list[tuple[str, list[dict]]], repeats: int) -> str:
+    """The final line: the average pass rate over every run, and how many cases
+    passed every one of their `repeats` runs."""
+    all_rows = [r for _, rows in results for r in rows]
+    passed, total = sum(1 for r in all_rows if r["outcome"] == "pass"), len(all_rows)
+    line = f"Bench: average pass rate {passed} of {total}"
+    if total:
+        line += f" ({math.floor(passed / total * 100 + 0.5)}%)"
+    ran = [rows for _, rows in results if rows]
+    clean = sum(
+        1
+        for rows in ran
+        if len(rows) >= repeats and all(r["outcome"] == "pass" for r in rows)
+    )
+    line += f", pass^{repeats} {clean} of {len(ran)} cases"
+    empty = len(results) - len(ran)
+    if empty:
+        line += f", {empty} case{'' if empty == 1 else 's'} had no runs"
+    return line
 
 
 def recorded_review(text: str) -> Callable:
