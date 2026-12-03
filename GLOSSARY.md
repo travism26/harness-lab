@@ -70,7 +70,11 @@ _Avoid_: Reversibility, rollback
 
 **Blast radius**:
 How much of the Lab a change can affect: one Project, several Projects, or the shared code. The factory computes it from the changed paths.
-_Avoid_: Impact, scope
+_Avoid_: scope
+
+**Impact**:
+How sensitive the areas a change touches are, and how widely that change spreads, summed as low, medium, or high.
+_Avoid_: risk score, danger level
 
 **Merge danger**:
 The Door and the Blast radius of a change, shown together in a factory PR body.
