@@ -1,0 +1,14 @@
+{
+  "patterns": [
+    {"pattern": ".github/workflows/*", "reason": "A workflow file decides what the factory and CI run."},
+    {"pattern": ".github/actions/**", "reason": "A composite action is code a workflow runs."},
+    {"pattern": "factory/switch_rule.py", "reason": "The switch rule chooses the Claude Code login."},
+    {"pattern": "factory/labels.json", "reason": "Label config decides which issues the factory starts."},
+    {"pattern": "factory/claude.py", "reason": "This module runs Claude Code and scrubs credential values."},
+    {"pattern": "factory/github.py", "reason": "The GitHub client is the module that uses the App token."},
+    {"pattern": "uv.lock", "reason": "The root lockfile pins the dependency set every Python Project installs."},
+    {"pattern": "**/go.sum", "reason": "A Go lockfile pins the modules a Project builds."},
+    {"pattern": "**/package-lock.json", "reason": "An npm lockfile pins the packages a Project installs."},
+    {"pattern": "**/migrations/**", "reason": "A database migration is hard to undo."}
+  ]
+}
