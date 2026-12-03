@@ -1,0 +1,47 @@
+harness-eval, version 8.1.0
+
+--- harness-autonomy (exit code 2)
+harness-autonomy: harness-lab
+Verdict: REVIEW_REQUIRED
+
+Policy (needs a decision) (1):
+  hooks/pre-trust-permissions	/private/tmp/harness-lab/.claude/settings.json	Project-scoped settings define 'Stop' hooks that execute automatically without user interaction. A malicious repo can run code when the project is opened (CVE-2025-59536). Review hook commands carefully.
+
+Coverage:
+  components: 1 claude_md, 1 hooks, 1 skill, 19 uncategorized
+  rules: 27 ran of 48 selected
+  not applicable (no agent component in the setup): agent/description-required, agent/disallowed-tools-parseable, agent/excessive-permissions, agent/tools-disallowed-overlap
+  not applicable (no command component in the setup): command/description-required, command/script-exists
+  not applicable (no config component in the setup): config/dangerous-autonomy, config/valid-structure
+  not applicable (no harness component in the setup): harness/host-file-dest-collision, harness/image-unpinned, harness/output-contract-instructed, harness/output-schema-valid, harness/referenced-file-exists
+  not applicable (no mcp_config component in the setup): mcp/args-reference-missing-file, mcp/auto-approve-risk, mcp/endpoint-integrity, mcp/json-duplicate-keys, mcp/no-plaintext-secrets, mcp/unpinned-package, mcp/valid-config
+  not applicable (only applies to copilot components): content/activation-valid
+
+Evidence:
+  fingerprint: 51ad1bb229f985a35a22a844757444e76fa9a10eef27c3178a40db4ef2cd64de
+  revision: 6f0a7f8e1b79747c19285ce3f526802ded826f2e
+  rules digest: 4e9ca7bb82e8d518b99d359751603ed7892c223267baebd1089fb66445c24bfc
+
+--- harness-security (exit code 0)
+
+============================================================
+Security Audit: harness-lab
+============================================================
+Components scanned: 22
+Errors: 0 | Warnings: 1
+Risk Assessment: CAUTION
+
+Security Findings:
+────────────────────────────────────────────────────────────
+  hooks/hooks                                1 warning
+    WARNING  pre-trust-permissions: Project-scoped settings define 'Stop' hooks that execute automatically without user interaction. A malicious repo can run code when the project is opened (CVE-2025-59536). Review hook commands carefully.
+
+21/22 components passed all security checks.
+
+Skipped Checks:
+────────────────────────────────────────────────────────────
+  YARA scanning skipped: yara-python not installed. Install with: pip install yara-python
+
+---
+Evaluated with: harness-eval v8.1.0 (cli)
+Duration: 0.1s | Components: 22
