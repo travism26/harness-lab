@@ -19,6 +19,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from factory.github import REDACTED, GitHub, GitHubError, neutralize, write_comment
+from factory.record import PUBLIC_TEXT_RE
 from factory.switch_rule import default_app_slug, is_factory_app
 
 LABEL = "factory:signals"
@@ -40,12 +41,6 @@ RETRY = "retry"
 REWORK = "rework"
 STOPPED = "stopped"
 
-_TOKEN_RE = re.compile(
-    r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{8,}"
-    r"|github_pat_[A-Za-z0-9_]{8,}"
-    r"|x-access-token:[^\s@]+"
-    r"|sk-(?:ant|or)-[A-Za-z0-9_\-]{8,}"
-)
 _KEY_BAD_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
@@ -58,7 +53,7 @@ def marker(key: str) -> str:
 
 def clean_text(text: str) -> str:
     """Untrusted text for the Text field: redacted, neutralized, one line, capped."""
-    text = _TOKEN_RE.sub(REDACTED, text or "")
+    text = PUBLIC_TEXT_RE.sub(REDACTED, text or "")
     text = " ".join(neutralize(text).split())
     if len(text) > TEXT_MAX_CHARS:
         text = text[: TEXT_MAX_CHARS - 1].rstrip() + "…"

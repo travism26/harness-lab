@@ -43,6 +43,7 @@ from factory.github import (
     label_names,
     write_comment,
 )
+from factory.record import PUBLIC_TEXT_RE
 from factory.review_pr import (
     MARKER,
     MAX_REWORK,
@@ -75,12 +76,6 @@ NO_FAILED_JOB = "The CI run failed and no failed job was listed."
 _CI_DONE = ("success", "failure", "cancelled", "timed_out", "skipped")
 # Token shapes the factory or a test might print. CI itself holds no secrets;
 # this is the belt on top of replacing values from the environment.
-_TOKEN_RE = re.compile(
-    r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{8,}"
-    r"|github_pat_[A-Za-z0-9_]{8,}"
-    r"|x-access-token:[^\s@]+"
-    r"|sk-(?:ant|or)-[A-Za-z0-9_\-]{8,}"
-)
 _SECRET_ENV = (
     "GH_TOKEN",
     "GITHUB_TOKEN",
@@ -147,7 +142,7 @@ def redact(text: str, hidden: Sequence[str]) -> str:
     for secret in hidden:
         if len(secret) >= 8:
             text = text.replace(secret, REDACTED)
-    return _TOKEN_RE.sub(REDACTED, text)
+    return PUBLIC_TEXT_RE.sub(REDACTED, text)
 
 
 def bound_excerpt(log: str, hidden: Sequence[str] = ()) -> str:
@@ -262,7 +257,7 @@ def _render_failure(
             ),
             "",
             "```",
-            _fence(_TOKEN_RE.sub(REDACTED, job.excerpt)) or "(no log)",
+            _fence(PUBLIC_TEXT_RE.sub(REDACTED, job.excerpt)) or "(no log)",
             "```",
         ]
     lines += [

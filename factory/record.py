@@ -66,6 +66,7 @@ TOKEN_RE = re.compile(
     r"sk-(?:ant|or)-|\bsk-[A-Za-z0-9_-]{6,}|gh[pousr]_[A-Za-z0-9]{10,}"
     r"|github_pat_|xox[abposr]-|eyJ[A-Za-z0-9_-]{10,}"
 )
+PUBLIC_TEXT_RE = re.compile(TOKEN_RE.pattern + r"|x-access-token:[^\s@]+")
 # A credential, or anything that could open or close the HTML comment.
 UNSAFE_RE = re.compile(r"-->|<!--|" + TOKEN_RE.pattern)
 
