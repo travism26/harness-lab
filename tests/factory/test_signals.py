@@ -271,6 +271,22 @@ def test_a_new_issue_body_says_it_is_closed_on_fridays():
     assert "closes this issue every Friday" in signals.ISSUE_BODY
 
 
+def test_the_issue_body_names_every_kind_constant():
+    skip = {"LABEL", "ISSUE_TITLE", "ISSUE_BODY", "CLOSED_COMMENT", "NONE"}
+    kinds = {
+        value
+        for name, value in vars(signals).items()
+        if name.isupper()
+        and name not in skip
+        and isinstance(value, str)
+        and value == value.lower()
+        and " " not in value
+    }
+    assert kinds == {kind for kind, _phrase in signals.EVENT_PHRASES}
+    for _kind, phrase in signals.EVENT_PHRASES:
+        assert phrase in signals.ISSUE_BODY
+
+
 def test_close_workflow_is_a_scheduled_job_with_no_agent_and_least_privilege():
     text = WORKFLOW.read_text()
     assert 'cron: "30 15 * * 5"' in text

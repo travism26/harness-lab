@@ -23,11 +23,6 @@ from factory.switch_rule import default_app_slug, is_factory_app
 
 LABEL = "factory:signals"
 ISSUE_TITLE = "Factory signals"
-ISSUE_BODY = (
-    "One comment per factory event (an Implement or Rework failure, a `Retry:`). "
-    "Nothing acts on them automatically. A job closes this issue every Friday; "
-    "the next event opens a new one.\n"
-)
 CLOSED_COMMENT = (
     "The week is closed. The next factory event opens a new `Factory signals` issue.\n"
 )
@@ -39,6 +34,19 @@ REWORK_FAILED = "rework-failed"
 RETRY = "retry"
 REWORK = "rework"
 STOPPED = "stopped"
+EVENT_PHRASES = (
+    (IMPLEMENT_FAILED, "an Implement failure"),
+    (REWORK_FAILED, "a Rework failure"),
+    (RETRY, "a `Retry:`"),
+    (REWORK, "a charged Review or CI-gate rework round"),
+    (STOPPED, "a stop"),
+)
+ISSUE_BODY = (
+    "One comment per factory event ("
+    + ", ".join(phrase for _, phrase in EVENT_PHRASES)
+    + "). Nothing acts on them automatically. A job closes this issue every "
+    "Friday; the next event opens a new one.\n"
+)
 
 _TOKEN_RE = re.compile(
     r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{8,}"
