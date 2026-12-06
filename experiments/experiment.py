@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from ipaddress import ip_address
 from pathlib import Path
@@ -468,6 +468,7 @@ def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess | None:
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -608,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     folder = args.request.resolve().parent
     out_path = args.out or folder / "results.md"
     timebox_s = max(0.0, (request.timebox_minutes - args.elapsed_minutes) * 60)
-    started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    started = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     commit, uncommitted = git_facts(folder)  # before the checks, which may write files
     results = run_checks(request.checks, folder, timebox_s, args.check_timeout)
     text = render_results(request, results, commit, uncommitted, started, _request_label(args.request))
