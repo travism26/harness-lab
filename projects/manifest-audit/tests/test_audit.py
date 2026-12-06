@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -448,9 +449,13 @@ def test_two_recognizers_emit_one_line(tmp_path: Path) -> None:
     )
 
 
-def tool_doc(shape: str) -> dict[str, object]:
-    tool = {"name": "t", "description": SENTENCE, "inputSchema": {}}
-    shapes: dict[str, dict[str, object]] = {
+def tool_doc(shape: str) -> object:
+    tool: dict[str, object] = {
+        "name": "t",
+        "description": SENTENCE,
+        "inputSchema": {},
+    }
+    shapes: dict[str, object] = {
         "top": tool,
         "list": {"tools": [tool]},
         "dict-of-tools": {"tools": {"a": tool}},
@@ -713,7 +718,7 @@ def test_token_rule(tmp_path: Path, command: str, args: object, expected: int) -
     assert result.returncode == expected
 
 
-def url_file_tool(props: dict[str, object], **extra: object) -> str:
+def url_file_tool(props: Mapping[str, object], **extra: object) -> str:
     tool = {"name": "t", "inputSchema": {"type": "object", "properties": props}}
     return json.dumps({**tool, **extra}, indent=2) + "\n"
 
