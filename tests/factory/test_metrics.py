@@ -379,6 +379,7 @@ def _cells(capsys, fx):
     rows = [
         dict(zip(headers, [c.strip() for c in line.strip("|").split("|")]))
         for line in lines[2:]
+        if line.startswith("|")
     ]
     return rows[0], rows[-1]
 
