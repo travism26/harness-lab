@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ch  # noqa: E402
+import ch
 
 RUNS = 7
 # wait_end_of_query makes the summary header final (otherwise it is sent early).

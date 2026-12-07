@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# The Lab check: the factory's tests, then ruff and mypy over factory/ and
-# tests/, in the workspace's locked environment (the same uv.lock CI uses).
+# The Lab check: pytest for tests/factory, then ruff and mypy. ruff also
+# covers experiments/ (mypy does not: experiments/experiment.py is the module
+# tests import as experiments.experiment, and passing both paths is two module
+# names for one file). ruff format is checked for factory/ and tests/.
+# The environment is the workspace lock (the same uv.lock CI uses).
 # Exits non-zero on failure.
 set -euo pipefail
 cd "$(dirname "$0")"
 uv run --locked pytest tests/factory
-uv run --locked ruff check factory tests
+uv run --locked ruff check factory tests experiments
 uv run --locked ruff format --check factory tests
 uv run --locked mypy factory tests

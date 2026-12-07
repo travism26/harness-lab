@@ -14,7 +14,7 @@ from itertools import accumulate
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ch  # noqa: E402
+import ch
 
 BATCH = 100_000
 DAYS = 180
@@ -40,10 +40,14 @@ DEVICES = ["iphone", "android", "desktop", "smart_speaker", "web_player", "car"]
 DEVICE_W = [45, 30, 10, 6, 7, 2]
 SYLL = ["ba", "ko", "ri", "ve", "lu", "mo", "ta", "ni", "sa", "do", "fe", "gi",
         "pu", "ze", "xa", "wo", "ha", "ji", "qu", "yo"]
-WORDS = ("today we talk about the new season of local food markets and how people "
-         "plan their week around small habits weather travel music sleep money "
-         "tools phones games health cars coffee phones friends stories listeners "
-         "question answer guest story long short quick simple honest great odd").split()
+WORDS = [
+    "today", "we", "talk", "about", "the", "new", "season", "of", "local", "food",
+    "markets", "and", "how", "people", "plan", "their", "week", "around", "small",
+    "habits", "weather", "travel", "music", "sleep", "money", "tools", "phones",
+    "games", "health", "cars", "coffee", "phones", "friends", "stories",
+    "listeners", "question", "answer", "guest", "story", "long", "short", "quick",
+    "simple", "honest", "great", "odd",
+]
 
 
 def zipf(n, s):
@@ -176,7 +180,7 @@ def main():
     getbits = rng.getrandbits
 
     def uuid():
-        h = "%032x" % getbits(128)
+        h = f"{getbits(128):032x}"
         return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
 
     d_ts = []

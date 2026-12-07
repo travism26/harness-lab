@@ -54,6 +54,8 @@ def _lab(folder: Path, module: str) -> Path:
     (folder / "factory" / "planted.py").write_text(module)
     (folder / "tests").mkdir()
     (folder / "tests" / "ok.py").write_text(CLEAN)
+    (folder / "experiments").mkdir()
+    (folder / "experiments" / "clean.py").write_text(CLEAN)
     return check
 
 
@@ -76,5 +78,17 @@ def test_a_planted_unused_import_turns_a_check_red(
     clean = _run(build(tmp_path / "clean", CLEAN), env)
     assert clean.returncode == 0, clean.stdout + clean.stderr
     planted = _run(build(tmp_path / "planted", UNUSED_IMPORT), env)
+    assert planted.returncode != 0
+    assert "F401" in planted.stdout
+
+
+def test_a_planted_unused_import_under_experiments_turns_the_lab_check_red(
+    tmp_path: Path,
+) -> None:
+    env = _stand_in_uv(tmp_path)
+    folder = tmp_path / "planted"
+    check = _lab(folder, CLEAN)
+    (folder / "experiments" / "planted.py").write_text(UNUSED_IMPORT)
+    planted = _run(check, env)
     assert planted.returncode != 0
     assert "F401" in planted.stdout
