@@ -1,4 +1,5 @@
-"""The factory's metrics report: one row per factory Ticket and a totals row, as a markdown table.
+"""The factory's metrics report: one row per factory Ticket and a totals row, as a markdown table,
+then the Unusual cost section (factory/unusual_cost.py).
 
 Reads Run records (docs/factory/README.md, "Run records"), live through `gh` or offline from a
 fixtures directory. Standard library and `gh` only; no model call.
@@ -34,6 +35,7 @@ from factory.record import BACKFILL_FILE, SCHEMA, TOKEN_RE, record_text
 from factory.review_pr import STOPPED_LABELS, rework_round
 from factory.switch_rule import default_app_slug, is_factory_app
 from factory.ticket import STARTED_PREFIX
+from factory.unusual_cost import DEFAULT_COST_SD, DEFAULT_MIN_COST_RUNS, section
 
 COMMENT_FILES = ("issue-comments.json", "pr-comments.json")
 # Historical start labels stay. `factory:start` is the name claim removes now.
@@ -46,6 +48,26 @@ FIXTURES_REPO = "travism26/harness-lab"
 
 class MetricsError(RuntimeError):
     pass
+
+
+def _positive_float(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number")
+    if not 0 < value < float("inf"):
+        raise argparse.ArgumentTypeError("must be a number above 0")
+    return value
+
+
+def _runs_count(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number")
+    if value < 2:
+        raise argparse.ArgumentTypeError("must be at least 2")
+    return value
 
 
 # ---- reading ---------------------------------------------------------------------
@@ -542,6 +564,18 @@ def main(argv: list[str] | None = None) -> int:
         "--backfill",
         help=f"a backfill JSONL file; live runs read {BACKFILL_FILE} if it exists",
     )
+    parser.add_argument(
+        "--cost-sd",
+        type=_positive_float,
+        default=DEFAULT_COST_SD,
+        help="list runs this many standard deviations above the usual log cost (default 3)",
+    )
+    parser.add_argument(
+        "--min-cost-runs",
+        type=_runs_count,
+        default=DEFAULT_MIN_COST_RUNS,
+        help="skip a workflow with fewer priced runs than this (default 30)",
+    )
     args = parser.parse_args(argv)
     app_slug = args.app_slug or default_app_slug(args.repo or FIXTURES_REPO)
     source: FixtureSource | LiveSource
@@ -559,9 +593,13 @@ def main(argv: list[str] | None = None) -> int:
         live = records_in(comments, app_slug)
         old = read_backfill(backfill) if backfill else []
         check_schema(live + old)
-        tickets = tickets_from(merge(live, old), claimed_issues(comments, app_slug))
+        merged = merge(live, old)
+        tickets = tickets_from(merged, claimed_issues(comments, app_slug))
         attach_facts(tickets, source, app_slug)
-        sys.stdout.write(render(tickets))
+        report = (
+            render(tickets) + "\n" + section(merged, args.cost_sd, args.min_cost_runs)
+        )
+        sys.stdout.write(report)
     except (MetricsError, GitHubError, OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
