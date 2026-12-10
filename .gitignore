@@ -16,3 +16,8 @@ bench-runs/
 .ruff_cache/
 .mypy_cache/
 .claude/check-passed/
+
+# Local-only state: macOS metadata, agent worktrees, triage notes.
+.DS_Store
+.claude/worktrees/
+/triage/
