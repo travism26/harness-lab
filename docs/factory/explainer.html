@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the harness-lab factory builds things</title>
+<style>
+:root{--bg:#f7f7f5;--card:#ffffff;--fg:#1d1f23;--muted:#5b616b;--line:#d9dbe0;--accent:#1f5fbf;--code:#f0f1f4;
+--owner:#2e7d32;--picker:#6a4bb5;--app:#b26a00;--claude:#c2410c;--ci:#0f6f8c;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14161a;--card:#1c1f25;--fg:#e6e8ec;--muted:#a3a9b3;--line:#333842;--accent:#7aa7f0;--code:#23272f;
+--owner:#6cc070;--picker:#a892ea;--app:#e0a64a;--claude:#f08a5d;--ci:#5cc0dc}}
+:root[data-theme=dark]{--bg:#14161a;--card:#1c1f25;--fg:#e6e8ec;--muted:#a3a9b3;--line:#333842;--accent:#7aa7f0;--code:#23272f;
+--owner:#6cc070;--picker:#a892ea;--app:#e0a64a;--claude:#f08a5d;--ci:#5cc0dc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:16px 20px 60px}
+h1{font-size:1.7rem;margin:.2em 0}
+h2{font-size:1.25rem;margin:0}
+h3{font-size:1.1rem;margin:.2em 0 .4em}
+a{color:var(--accent)}
+code{background:var(--code);padding:.05em .35em;border-radius:4px;font-size:.9em;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:8px;overflow:auto;font-size:.86rem;line-height:1.45}
+pre code{background:none;padding:0}
+.top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.sub{color:var(--muted);margin:.2em 0 0}
+.tools{display:flex;gap:8px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:7px;padding:6px 11px}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;margin:14px 0;font-size:.93rem}
+.card,.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+.sec>summary{cursor:pointer;list-style-position:outside}
+.sec>summary h2{display:inline}
+.secbody{margin-top:10px}
+.lead{font-size:1.12rem}
+.answer{border-left:4px solid var(--accent);padding:4px 14px;background:var(--code);border-radius:6px}
+details.layer{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:6px 12px}
+details.layer>summary{cursor:pointer;font-weight:600}
+.gl{border:none;background:none;color:inherit;padding:0;border-bottom:1px dotted var(--muted);border-radius:0;cursor:help}
+.chip{display:inline-block;border:1.5px solid currentColor;border-radius:999px;padding:0 8px;font-size:.82rem;white-space:nowrap}
+.a-owner{color:var(--owner)}.a-picker{color:var(--picker)}.a-app{color:var(--app)}.a-claude{color:var(--claude)}.a-ci{color:var(--ci)}
+dl.actors{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px}dl.actors dd{margin:0}
+.scroll{overflow-x:auto}
+.diagram svg{min-width:980px;width:100%;height:auto;display:block}
+.flow .lanelabel{fill:var(--muted);font-size:13px}
+.flow .edgelabel{fill:var(--muted);font-size:12px}
+.flow .arrow{stroke:var(--muted);stroke-width:2}
+.flow .arrow.loop{stroke-dasharray:6 4}
+.flow .arrowhead{fill:var(--muted)}
+.flow .node{cursor:pointer;transition:opacity .25s}.flow .node text{pointer-events:none}
+.flow .node rect{fill:var(--card);stroke-width:2.5}
+.flow .node.lane-owner rect{stroke:var(--owner)}
+.flow .node.lane-picker rect{stroke:var(--picker)}
+.flow .node.lane-app rect{stroke:var(--app)}
+.flow .node.lane-claude rect{stroke:var(--claude)}
+.flow .node.lane-ci rect{stroke:var(--ci)}
+.flow .node .num{fill:var(--code)}
+.flow .node .numtxt{fill:var(--fg);font-size:12px;font-weight:700}
+.flow .node .nodetitle{fill:var(--fg);font-size:15px;font-weight:600}
+.flow .node .nodewho{fill:var(--muted);font-size:11.5px}
+.flow .node.active rect{stroke-width:5;filter:drop-shadow(0 0 6px var(--accent))}
+.flow .node.dim{opacity:.38}
+@media (prefers-reduced-motion:reduce){.flow .node{transition:none}}
+.stepper{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.stepper button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#stepLabel{color:var(--muted);font-size:.93rem}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.stage{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:12px 0}
+.kicker{color:var(--muted);font-size:.85rem;margin:0}
+.plain{font-size:1.05rem}
+ul.files{list-style:none;padding-left:0}ul.files li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+thead th{background:var(--code)}
+.swim td.cell{text-align:center;min-width:70px}
+.swim td.on{font-size:1rem}
+.swim .colactive{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.colbtn{border:none;background:none;padding:0;color:var(--accent);text-align:left}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:var(--card);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.18);padding:16px 18px;overflow:auto;z-index:10}
+.drawerhead{display:flex;justify-content:space-between;align-items:center}
+.drawer dt{font-weight:700;margin-top:10px}.drawer dd{margin:2px 0 0}
+.drawer dt.hit{color:var(--accent);text-decoration:underline}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+footer{color:var(--muted);font-size:.88rem;margin-top:24px}
+#fallback section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+
+</style>
+</head>
+<body>
+<main>
+<div id="app" hidden></div>
+<noscript><div id="fallback"><p><em>This is the plain version of the page, shown when JavaScript is off. With JavaScript on, the same content is interactive.</em></p><header><h1>How the harness-lab factory builds things</h1><p>Based on <a href="https://github.com/travism26/harness-lab">travism26/harness-lab</a> <code>main</code> at <code>d45949d</code>.</p></header><section><h2>The big picture</h2><p>You approve a Spec. The factory picks one Ticket, starts a GitHub Actions job, and that job runs Claude Code to write the change. It then opens a draft pull request and reviews it. You decide whether to merge.</p><ul><li><strong>You stay in control.</strong> Only your <code>owner:implement</code> label approves work, and only you merge.</li><li><strong>It is ordinary GitHub Actions plus Python.</strong> Each workflow file (<code>.github/workflows/*.yml</code>) reacts to a label or a pull request event and runs a small Python module from <code>factory/</code>. The Python launches Claude Code as a command-line program.</li><li><strong>Claude Code never touches GitHub.</strong> It edits files in a separate checkout. Other steps, which hold the factory's GitHub App token, commit, push and open the PR.</li><li><strong>One Ticket at a time, with limits.</strong> A lock allows one Ticket in progress. Each agent run has a dollar cap, and each workflow has a daily run cap.</li><li><strong>Fixing is capped.</strong> A blocked PR gets at most two automated rework rounds. After that the factory hands it to you.</li></ul><p><strong>How does it spin up Claude Code, and is it a Python file?</strong> Yes, it is a set of Python files. The key one is <code>factory/claude.py</code>: its <code>run()</code> function starts <code>claude -p ...</code> as a subprocess, feeds it the prompt on standard input and writes the transcript to a file. <code>factory/ticket.py</code> builds the prompt and decides what happens before and after the agent. GitHub Actions workflows decide <strong>when</strong> those Python steps run.</p><h3>Who is who</h3><ul><li><strong>You (repo owner):</strong> Approves work, reviews drafts and merges. The factory never merges.</li><li><strong>Picker:</strong> The workflow that decides which Ticket starts next.</li><li><strong>Factory GitHub App:</strong> The bot account (<code>travism26-factory[bot]</code>) that labels, comments, pushes and opens PRs. A label it adds can start another workflow.</li><li><strong>Claude Code:</strong> The coding agent. Runs headless (<code>claude -p</code>) inside a GitHub Actions job, with no GitHub token.</li><li><strong>CI, Review and CI gate:</strong> Checks on the pull request: the tests, an automated code review, and the gate that reacts to both.</li></ul></section><section><h2>The flow, stage by stage</h2><ol><li><h3>You approve a Spec</h3><p><em>Who acts: You (repo owner)</em></p><p>You add the label <code>owner:implement</code> to a Spec (an issue that has Tickets under it), or to a single hand-written Ticket. That label is your approval. It does not build anything by itself.</p><p>The label event starts the Picker workflow. Adding <code>ready-for-agent</code> to an issue, or closing any issue, also starts the Picker, so a Ticket that just became ready or unblocked can start.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/picker.yml"><code>.github/workflows/picker.yml</code></a></p><ul><li>Picker runs when the owner adds <code>owner:implement</code>, when anyone adds <code>ready-for-agent</code>, when an issue closes, or when someone starts it by hand (<code>workflow_dispatch</code> with a Spec number).</li><li><code>owner:implement</code> only counts when the sender is the repository owner. The picker also accepts the old name <code>ready-for-implementation</code>.</li></ul></li><li><h3>The Picker chooses one Ticket</h3><p><em>Who acts: Picker, Factory GitHub App</em></p><p>The Picker looks at every approved Spec and chooses one eligible Ticket: the one with the lowest issue number. If another Ticket is already in progress, it chooses nothing and waits.</p><p>It reads issues with the workflow's own token and writes a plan. Only if a Ticket should start does it mint the factory App token, and the App adds <code>factory:start</code> to that Ticket. Because the App adds the label, the next workflow starts. A label added with the normal workflow token would start nothing.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/picker.yml"><code>.github/workflows/picker.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/picker.py"><code>factory/picker.py</code></a></p><ul><li>Eligible child of a Spec: open, labelled <code>ready-for-agent</code>, not <code>factory:failed</code> or <code>factory:run-local</code>, not already started, and no open blocker.</li><li>A hand Ticket (an approved issue that is not a Spec) needs no <code>ready-for-agent</code>.</li><li>The lock is held while any open issue carries <code>factory:in-progress</code>, <code>in-progress</code> or <code>factory:start</code>. While it is held, the Picker starts nothing.</li><li>A no-op never mints the App token, so it does not count against anything.</li></ul><pre><code>uv run --no-dev python -m factory.picker plan  --repo &quot;$REPO&quot; --out plan-out/plan.json   # workflow token
+uv run --no-dev python -m factory.picker apply --repo &quot;$REPO&quot; --out plan-out/plan.json   # factory App token</code></pre></li><li><h3>Implement claims the Ticket</h3><p><em>Who acts: Factory GitHub App</em></p><p>The <code>factory:start</code> label starts the Implement workflow. It first checks that the Ticket is allowed to run, then marks it as in progress. That mark is the lock that keeps other Tickets waiting.</p><p>Preflight checks the configuration and the daily run cap, then mints the App token. <code>claim</code> checks that the Ticket is open, that the switch rule allows the login, that no other Ticket holds the lock, and that the Project label is valid. It also checks the edit limit. Then it swaps <code>factory:start</code> for <code>factory:in-progress</code>, comments on the Ticket, and saves the Ticket (and its parent Spec) for the agent.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/implement.yml"><code>.github/workflows/implement.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/.github/actions/factory-preflight/action.yml"><code>.github/actions/factory-preflight/action.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/ticket.py"><code>factory/ticket.py</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/scope.py"><code>factory/scope.py</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/switch_rule.py"><code>factory/switch_rule.py</code></a></p><ul><li>Implement runs only when the sender is <code>travism26-factory[bot]</code>. If you add <code>factory:start</code> yourself, nothing happens.</li><li>All real Implement runs share one concurrency group, <code>factory-ticket</code>, and a running job is never cancelled.</li><li>No <code>project:</code> label means factory-root work on the factory itself. One <code>project:&lt;name&gt;</code> label names a folder under <code>projects/</code>. A registered name whose <code>projects/&lt;name&gt;/check</code> does not exist yet is a bootstrap.</li><li>If the Ticket body names a path outside the edit limit, claim adds <code>factory:run-local</code>, posts a prompt for a local session, and stops before any agent runs.</li><li>The daily run cap is <code>FACTORY_DAILY_RUN_CAP</code> (default 20 per workflow per UTC day). <code>0</code> stops every run.</li></ul><pre><code>uv run --no-dev python -m factory.ticket claim --repo &quot;$REPO&quot; --issue &quot;$ISSUE&quot; \
+  --out run-out --login &quot;$LOGIN&quot; --app-slug &quot;$APP_SLUG&quot; --run-url &quot;$RUN_URL&quot;</code></pre></li><li><h3>Claude Code builds the change</h3><p><em>Who acts: Claude Code</em></p><p>The job installs a pinned version of Claude Code and runs it once, without a person at the keyboard. The agent reads the Ticket and edits the code in a second copy of the repository under <code>work/</code>. It cannot reach GitHub.</p><p>A second checkout of the code goes into <code>work/</code>. The job installs Claude Code with npm. <code>factory.ticket build</code> copies the Ticket, and the Spec if there is one, into <code>work/.factory/</code> (kept out of commits by gitignore). It builds the prompt, then calls <code>factory/claude.py</code>, which runs <code>claude -p</code> with a model and a budget cap.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/implement.yml"><code>.github/workflows/implement.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/ticket.py"><code>factory/ticket.py</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/claude.py"><code>factory/claude.py</code></a></p><ul><li>The model is <code>FACTORY_BUILD_MODEL</code> (default <code>sonnet</code>). The budget is <code>FACTORY_BUILD_BUDGET_USD</code> (default 5 dollars per run).</li><li>Claude Code is pinned: <code>CLAUDE_CODE_VERSION: &quot;2.1.319&quot;</code>.</li><li>The build agent may use a shell, so it can run tests. It is denied web access, helper agents and reading <code>/proc</code>.</li><li>The agent's final reply becomes the PR summary. Its last line is a Door claim (<code>Door: two-way - ...</code> or <code>Door: one-way - ...</code>), which is stripped out and saved separately.</li></ul><pre><code>npm install -g &quot;@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}&quot;
+
+uv run --no-dev python -m factory.ticket build --out run-out --work work \
+  --login &quot;$LOGIN&quot; --model &quot;$MODEL&quot; --max-budget-usd &quot;$BUDGET_USD&quot;</code></pre></li><li><h3>The factory runs the check</h3><p><em>Who acts: Factory GitHub App</em></p><p>After the agent finishes, the factory runs the Project's own test script itself, so the result does not depend on what the agent said.</p><p><code>verify</code> runs <code>projects/&lt;name&gt;/check</code>, or <code>./check</code> for factory-root work, in <code>work/</code>. It has a 600-second limit and no credentials. It writes <code>check.json</code> and <code>check-output.txt</code>. A failing check still lets the draft PR open, and CI's red run then starts a rework round. Only a bootstrap that produced no executable check fails here.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/implement.yml"><code>.github/workflows/implement.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/ticket.py"><code>factory/ticket.py</code></a></p><ul><li>The check step blanks <code>GH_TOKEN</code>, <code>GITHUB_TOKEN</code> and the Claude login variables, because the script may have been written by the agent.</li><li>The result (<code>pass</code>, <code>fail</code> or <code>not-run</code>) and whether the agent touched the check file go into the run record.</li><li>The code, not the model, writes the <code>## Evidence</code> block in the PR body from these files.</li></ul><pre><code>uv run --no-dev python -m factory.ticket verify --out run-out --work work</code></pre></li><li><h3>Commit, push, open a draft PR</h3><p><em>Who acts: Factory GitHub App</em></p><p>The factory commits whatever the agent changed, pushes it to a new branch and opens a draft pull request that says it closes the Ticket.</p><p><code>publish</code> stages the changes in <code>work/</code> and checks them against the edit limit. It commits as the App, pushes <code>factory/issue-&lt;N&gt;</code> and opens a draft PR against <code>main</code>. The PR body is <code>Closes #N</code>, the agent's summary, a factory block (Evidence, Blast Radius, Door) and a footer. It also comments the PR link on the Ticket.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/implement.yml"><code>.github/workflows/implement.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/ticket.py"><code>factory/ticket.py</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/scope.py"><code>factory/scope.py</code></a></p><ul><li>If the agent changed nothing, publish fails. The failure comment includes the agent's summary.</li><li>If the diff, or an unchanged summary, names a path outside the edit limit, publish writes <code>scope.json</code> and fails before pushing. The Ticket then gets <code>factory:run-local</code>.</li><li>If the run failed after the claim, <code>release</code> removes <code>factory:in-progress</code>, adds <code>factory:failed</code>, comments, and lets the Picker queue the next Ticket.</li><li>Nothing in the factory marks a PR ready or merges it.</li></ul><pre><code>uv run --no-dev python -m factory.ticket publish --out run-out --work work --app-slug &quot;$APP_SLUG&quot;
+
+# on failure after a successful claim:
+uv run --no-dev python -m factory.ticket release --repo &quot;$REPO&quot; --issue &quot;$ISSUE&quot; --out run-out --run-url &quot;$RUN_URL&quot;</code></pre></li><li><h3>Review and CI check the PR</h3><p><em>Who acts: CI, Review and CI gate, Claude Code</em></p><p>Every push to the PR starts two checks. CI runs the tests. Review is a fresh Claude Code session that only reads: it compares the change with the Ticket and with the repo's standards, then posts a report.</p><p>Review runs on <code>pull_request_target</code>, so its workflow and scripts come from <code>main</code>. <code>prepare</code> writes the diff and the Ticket to files. The review agent has only Read, Grep and Glob. <code>apply</code> posts the report and moves labels. A separate <code>status</code> job sets the commit status <code>factory/review</code>. CI runs on plain <code>pull_request</code> with no secrets.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/review.yml"><code>.github/workflows/review.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/review_pr.py"><code>factory/review_pr.py</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/review_status.py"><code>factory/review_status.py</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/ci.yml"><code>.github/workflows/ci.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/ci_projects.py"><code>factory/ci_projects.py</code></a></p><ul><li>Two axes: Spec (missing requirement or implemented wrongly are the only findings that block) and Standards (never blocks).</li><li>Review model <code>FACTORY_REVIEW_MODEL</code> (default <code>sonnet</code>), budget <code>FACTORY_REVIEW_BUDGET_USD</code> (default 2 dollars). If the answer does not parse, it is asked once more with what is left of the budget.</li><li>Review has its own daily cap, <code>FACTORY_REVIEW_DAILY_RUN_CAP</code> (default 40). Over the cap it comments on the PR and fails.</li><li>PRs from forks are never reviewed here, because the workflow holds secrets.</li><li>You can comment <code>Override: &lt;reason&gt;</code> to set <code>factory/review</code> to success on the current head.</li></ul><pre><code>uv run --no-dev python -m factory.review_pr prepare --repo &quot;$REPO&quot; --pr &quot;$PR&quot; ...
+uv run --no-dev python -m factory.review_pr review  --out review-out --login &quot;$LOGIN&quot; --model &quot;$MODEL&quot; --max-budget-usd &quot;$BUDGET_USD&quot;
+uv run --no-dev python -m factory.review_pr apply   --repo &quot;$REPO&quot; --pr &quot;$PR&quot; --out review-out</code></pre></li><li><h3>The CI gate decides what happens next</h3><p><em>Who acts: CI, Review and CI gate, Factory GitHub App</em></p><p>When CI or Review finishes, a gate looks at the result. If something failed, it asks for a rework round. If both passed, it releases the lock so the next Ticket can start.</p><p>The gate runs on <code>workflow_run</code> from the default branch, only for factory drafts on <code>factory/issue-&lt;N&gt;</code> opened by the App. A failure posts a comment with the failed jobs and adds <code>factory:rework</code> plus a counter. When CI is green and Review says PASS, it removes <code>factory:in-progress</code> from the Ticket and starts the next eligible Ticket.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/ci-gate.yml"><code>.github/workflows/ci-gate.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/ci_gate.py"><code>factory/ci_gate.py</code></a></p><ul><li>Review and CI share one rework counter per PR head, so one head causes at most one round.</li><li>The rework label is added with the App token, because that is what starts Rework.</li><li>The gate runs no agent, so it does not need the Claude login.</li><li>The PR stays a draft. A human marks it ready and merges it.</li></ul></li><li><h3>Rework: Claude Code fixes the PR</h3><p><em>Who acts: Claude Code, Factory GitHub App</em></p><p>A blocked PR gets a rework round. Claude Code reads the review and fixes what it named on the same branch. The push starts Review and CI again.</p><p>The App (or you) adding <code>factory:rework</code> starts Rework. <code>revise</code> reads the PR, its Ticket and the blockers for this head. Then the same <code>build</code>, <code>verify</code> and <code>publish</code> steps run on the PR branch. Publish pushes to the existing branch instead of opening a new PR.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/rework.yml"><code>.github/workflows/rework.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/ticket.py"><code>factory/ticket.py</code></a></p><ul><li>Only <code>factory/*</code> branches of this repository qualify, and the PR must not be <code>factory:stopped</code>.</li><li>After two rounds (<code>factory:rework-1</code>, <code>factory:rework-2</code>), the next blocker adds <code>factory:stopped</code>. Rework and the gate then skip the PR. Review still reads it.</li><li>If a rework run fails, the PR gets <code>factory:failed</code>. You can fix it by hand, or re-add <code>factory:rework</code> to try again.</li></ul><pre><code>uv run --no-dev python -m factory.ticket revise --repo &quot;$REPO&quot; --pr &quot;$PR&quot; --out run-out --login &quot;$LOGIN&quot; --app-slug &quot;$APP_SLUG&quot; --run-url &quot;$RUN_URL&quot;</code></pre></li><li><h3>You review and merge</h3><p><em>Who acts: You (repo owner)</em></p><p>When Review passes and CI is green, the draft waits for you. You read it, mark it ready and merge it. Merging closes the Ticket, and the Picker can start the next one.</p><p>After a merge, Collect findings copies the review's non-blocking Standards findings into one rolling issue. Clear labels removes live-work labels when a Ticket or PR closes.</p><p>Files: <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/collect-findings.yml"><code>.github/workflows/collect-findings.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/factory/collect_findings.py"><code>factory/collect_findings.py</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/clear-labels.yml"><code>.github/workflows/clear-labels.yml</code></a>, <a href="https://github.com/travism26/harness-lab/blob/main/.github/workflows/picker.yml"><code>.github/workflows/picker.yml</code></a></p><ul><li>The App has no permission to merge or approve.</li><li>Closing a Ticket runs the Picker, which starts any Ticket that close unblocked, if the lock is free.</li></ul></li></ol></section><section><h2>How Claude Code is launched</h2><p>Claude Code is the normal command-line tool, installed from npm and run in headless mode. <code>factory/claude.py</code> builds the command and the environment, and runs it with Python's <code>subprocess.run</code>.</p><pre><code>claude -p \
+  --output-format stream-json --verbose \
+  --model sonnet \
+  --max-budget-usd 5 \
+  --setting-sources project \
+  --disallowedTools WebFetch,WebSearch,Agent,Task,Read\(//proc/**\) \
+  --permission-mode bypassPermissions</code></pre><ul><li><code>-p</code> runs one prompt and exits. The prompt goes in on standard input.</li><li><code>--output-format stream-json --verbose</code> writes one JSON event per line to the transcript file (<code>run-out/agent.jsonl</code>).</li><li><code>--model</code> is <code>haiku</code>, <code>sonnet</code> or <code>opus</code>. Any other value is refused.</li><li><code>--max-budget-usd</code> must be positive. A run that hits it ends with <code>error_max_budget_usd</code>.</li><li><code>--setting-sources project</code> loads only the repository's own Claude Code settings.</li><li><code>--permission-mode bypassPermissions</code> is added only when the agent may edit (build and rework), because nobody is there to answer a permission prompt.</li><li>Review adds <code>--allowedTools Read,Grep,Glob</code> and denies Bash, Edit, Write, NotebookEdit, web tools, Agent, Task and <code>Read(//proc/**)</code>.</li><li>The build runs with <code>cwd</code> set to the <code>work/</code> checkout.</li></ul><h3>Where the prompt comes from</h3><ul><li><code>claim</code> saves the Ticket's title and body to <code>run-out/ticket.md</code>, and the parent Spec to <code>run-out/spec.md</code>.</li><li><code>build</code> copies them into <code>work/.factory/</code>. A rework round also copies the review to <code>work/.factory/review.md</code>.</li><li><code>build_prompt()</code> picks a base prompt. A Project Ticket gets instructions to work in <code>projects/&lt;name&gt;/</code> and run <code>projects/&lt;name&gt;/check</code>. A Ticket with no <code>project:</code> label gets the factory-root prompt, which lists the allowed edit paths and says to run <code>./check</code>.</li><li>It adds a bootstrap paragraph for a new Project, a Spec paragraph if <code>spec.md</code> exists, and a rework paragraph if <code>review.md</code> exists. It always ends by asking for the Door line.</li><li>The prompt names relative paths inside <code>work/</code>, so the agent does not wander into the factory's own checkout.</li></ul><pre><code>The Ticket is in `.factory/ticket.md`. It was written by the repository owner. Implement
+what it asks, and no more. Add or update tests for what you change and run
+`projects/&lt;name&gt;/check` until it passes.
+...
+Do not commit, push or open a pull request: the factory does that after you
+finish. Do not edit anything under `.github/`. Never print, log or write the
+contents of environment variables.</code></pre><h3>Environment and credentials</h3><ul><li><code>agent_env()</code> copies the step's environment, minus <code>GH_TOKEN</code>, <code>GITHUB_TOKEN</code>, the Actions runtime and ID-token variables, <code>CLAUDE_CODE_OAUTH_TOKEN</code>, both <code>FACTORY_*</code> secrets, and every <code>ANTHROPIC_*</code> variable.</li><li>Login <code>subscription</code> (the default): sets <code>CLAUDE_CODE_OAUTH_TOKEN</code> from <code>FACTORY_SUBSCRIPTION_TOKEN</code>.</li><li>Login <code>openrouter</code>: sets <code>ANTHROPIC_BASE_URL=https://openrouter.ai/api</code>, <code>ANTHROPIC_AUTH_TOKEN</code> from <code>FACTORY_OPENROUTER_KEY</code>, <code>ANTHROPIC_API_KEY</code> to empty, and maps the model aliases to OpenRouter model ids.</li><li>The workflow passes only the secret the chosen login needs to the build step. <code>FACTORY_CLAUDE_LOGIN</code> chooses the login.</li><li>The switch rule (<code>factory/switch_rule.py</code>) refuses the subscription token when the Ticket or PR was written by someone other than you or the factory App, or for a scheduled run.</li><li>After the run, <code>scrub()</code> blanks any secret value found in the run's files. <code>save_numbers()</code> writes only numbers (cost, turns, duration, token counts) to <code>result.json</code>.</li></ul><p>The run counts as a success only if the exit code is 0, the closing result message says <code>subtype: success</code>, and <code>is_error</code> is not set.</p></section><section><h2>The edit limit</h2><p>The factory may only change certain paths. <code>factory/scope.py</code> holds that list. The build prompt states the same list to the agent, and publish enforces it on the actual diff.</p><table><thead><tr><th>Applies to</th><th>Allowed paths</th></tr></thead><tbody><tr><td>Every Ticket</td><td><code>factory/</code>, <code>tests/factory/</code>, <code>docs/adr/</code>, <code>docs/factory/README.md</code>, <code>GLOSSARY.md</code>, <code>GLOSSARY-MAP.md</code>, <code>.gitignore</code></td></tr><tr><td>Ticket with <code>project:&lt;name&gt;</code></td><td>the above, plus <code>projects/&lt;name&gt;/</code></td></tr><tr><td>Bootstrap (new Project)</td><td>the above, plus root <code>pyproject.toml</code> and <code>uv.lock</code></td></tr><tr><td>Always outside</td><td><code>.github/</code>, including <code>.github/workflows/</code>, and everything else</td></tr></tbody></table><ul><li><strong>Before the agent runs:</strong> <code>claim</code> reads backtick paths in the Ticket body. A sentence that says not to edit is skipped. Any other named path outside the list parks the Ticket with <code>factory:run-local</code>.</li><li><strong>After the agent runs:</strong> <code>publish</code> checks the staged diff. If nothing changed, it checks the paths the agent's summary names. An outside path stops the push, and the Ticket gets <code>factory:run-local</code> instead of <code>factory:failed</code>.</li><li>The <code>factory:run-local</code> comment names the paths and includes a prompt to paste into a local Claude Code session.</li></ul></section><section><h2>Labels that drive it</h2><table><thead><tr><th>Label</th><th>Who adds it</th><th>Meaning</th></tr></thead><tbody><tr><td>owner:implement</td><td>You</td><td>Approves a Spec's Tickets, or one hand-written Ticket. Starts the Picker.</td></tr><tr><td>ready-for-agent</td><td>You, a skill, or the Builder</td><td>Marks a Ticket as fully specified. Makes a child of an approved Spec eligible.</td></tr><tr><td>factory:start</td><td>Factory App</td><td>The only per-Ticket start. Implement runs only when the App adds it. Claim removes it.</td></tr><tr><td>factory:in-progress</td><td>Factory</td><td>The one-at-a-time lock.</td></tr><tr><td>factory:failed</td><td>Factory</td><td>The last Implement or Rework run failed. Comment <code>Retry:</code> to try again.</td></tr><tr><td>factory:run-local</td><td>Factory</td><td>The Ticket needs paths the factory cannot edit. Build it locally.</td></tr><tr><td>factory:rework</td><td>Review, CI gate, or you</td><td>Starts one rework round.</td></tr><tr><td>factory:rework-1, factory:rework-2</td><td>Review or CI gate</td><td>Counts the rounds. The counter stays after close.</td></tr><tr><td>factory:stopped</td><td>Review or CI gate</td><td>Two rounds were not enough. The factory stops on this PR.</td></tr><tr><td>factory:override</td><td>Override workflow</td><td>Records that you commented <code>Override:</code>.</td></tr><tr><td>project:&lt;name&gt;</td><td>You or the Builder</td><td>Names the Project folder the Ticket builds.</td></tr><tr><td>owner:check</td><td>You</td><td>Runs a live check of the setup for a few cents.</td></tr><tr><td>owner:research</td><td>You</td><td>Starts the research path, which writes a cited note on a draft PR.</td></tr></tbody></table></section><section><h2>Where it can stop, and what you do</h2><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody><tr><td>Ticket says the factory did not start it</td><td>Read the reason. For &quot;one Ticket at a time&quot;, finish or close the other Ticket. For the switch rule, set <code>FACTORY_CLAUDE_LOGIN</code> to <code>openrouter</code>.</td></tr><tr><td>Ticket has <code>factory:run-local</code></td><td>Copy the fenced prompt into Claude Code on a checkout of main. To ask the factory again, change the Ticket so it no longer names those paths, then comment <code>Retry:</code>.</td></tr><tr><td>Ticket has <code>factory:failed</code></td><td>Open the linked run. Comment <code>Retry:</code> on the Ticket to try again. Retry clears the label and adds <code>factory:start</code> if the lock is free.</td></tr><tr><td>Agent stopped at its budget cap</td><td>The run fails. Raise <code>FACTORY_BUILD_BUDGET_USD</code> (or <code>FACTORY_REVIEW_BUDGET_USD</code>) if the work needs more, then retry.</td></tr><tr><td>Daily run cap reached</td><td>The preflight stops the run. Raise <code>FACTORY_DAILY_RUN_CAP</code> (default 20) or wait for the next UTC day. Review has its own cap, default 40. <code>0</code> is a kill switch.</td></tr><tr><td>PR has <code>factory:stopped</code></td><td>Finish it by hand, or close it.</td></tr><tr><td>Factory PR has <code>factory:failed</code> (a Rework run failed)</td><td>Fix it by hand and push, or re-add <code>factory:rework</code>.</td></tr><tr><td>Review missing on a PR</td><td>A capped or crashed Review leaves the <code>factory/review</code> status unset or in error. Re-run the Review job, or comment <code>Override: &lt;reason&gt;</code>.</td></tr></tbody></table></section><section><h2>Run records and metrics</h2><ul><li>Each Implement, Rework and Review run ends by writing a run record: which workflow and run, which Ticket and PR, login, model, budget, outcome, and cost numbers. It never contains the model's text.</li><li>The record is a hidden <code>&lt;!-- factory:run {...} --&gt;</code> marker on the last line of a comment the bot already posted, plus <code>run.json</code> in the run's uploaded files (kept 90 days).</li><li><code>uv run python -m factory.metrics --repo travism26/harness-lab</code> prints one row per factory Ticket: draft opened, first-pass review, cost estimate, agent time, rework rounds, owner commits, and more.</li><li>Failures, retries and charged rounds are also logged as comments on the weekly <code>Factory signals</code> issue.</li></ul></section><section><h2>Running things locally</h2><ul><li>For a <code>factory:run-local</code> Ticket, the repo documents this: copy the fenced prompt from the factory's comment into Claude Code on a checkout of main, implement the issue, run <code>./check</code>, and open a PR with <code>Closes #N</code>.</li><li>The live setup check: add <code>owner:check</code> to an issue. The factory asks Claude Code for a one-line reply with every tool denied and a 10-cent cap, then posts the answer.</li><li>Metrics: <code>uv run python -m factory.metrics --repo travism26/harness-lab</code>.</li><li>The docs I read (<code>docs/factory/README.md</code>, <code>docs/factory/setup.md</code>) do not describe running the whole factory pipeline on your own machine. <code>setup.md</code> mentions a separate OpenRouter key for &quot;local runs&quot;, but not a local factory command.</li></ul></section><section><h2>Not confirmed from the files</h2><ul><li>Whether the <code>factory/review</code> commit status is currently required by the ruleset on <code>main</code>. ADR 0012 says the ruleset &quot;comes last&quot; and is turned on by you. I did not check the repository settings.</li><li>Whether a timed-out job still writes its run record. The README says this is documented but untested.</li><li>The Actions policy for <code>pull_request_target</code> workflows. Earlier, Review failed to start until you added a policy. That is a repository setting, not something in these files.</li></ul></section><section><h2>Glossary</h2><dl><dt><strong>Ticket</strong></dt><dd>An issue that describes one piece of work, with acceptance criteria.</dd><dt><strong>Spec</strong></dt><dd>An issue that describes a larger piece of work and has Tickets as sub-issues. The factory builds the Tickets, not the Spec.</dd><dt><strong>Pull request (PR)</strong></dt><dd>A proposed change on a branch. A draft PR is not ready to merge yet.</dd><dt><strong>Workflow</strong></dt><dd>A GitHub Actions file in <code>.github/workflows/</code>. It runs jobs on GitHub's machines when an event happens, such as a label being added.</dd><dt><strong>Factory GitHub App</strong></dt><dd>A bot identity with its own token. Labels it adds can trigger other workflows. Labels added with the default workflow token cannot.</dd><dt><strong>Headless</strong></dt><dd>Running a program without its interactive screen. <code>claude -p</code> takes a prompt, works, prints the result and exits.</dd><dt><strong>Lock</strong></dt><dd>The <code>factory:in-progress</code> label (or <code>factory:start</code>) on an open issue. While it is there, no other Ticket starts.</dd><dt><strong>Switch rule</strong></dt><dd>The rule for which Claude login the factory uses. It runs on your subscription token while only your work is involved, and must switch to an OpenRouter key before acting on anyone else's work.</dd><dt><strong>Bootstrap</strong></dt><dd>The first Ticket for a new Project, which creates the Project folder and its <code>check</code> script.</dd><dt><strong>check</strong></dt><dd>An executable script (<code>./check</code> or <code>projects/&lt;name&gt;/check</code>) that runs the tests and exits non-zero on failure.</dd><dt><strong>Rework round</strong></dt><dd>One automated attempt by Claude Code to fix a blocked PR.</dd><dt><strong>Door</strong></dt><dd>A note on whether a change is easy to undo (two-way) or not (one-way). It is information only and changes no decision.</dd><dt><strong>Run record</strong></dt><dd>A small JSON object of facts and numbers that each run leaves on a bot comment.</dd><dt><strong>Edit limit</strong></dt><dd>The list of paths the factory may change, held in <code>factory/scope.py</code>.</dd></dl></section></div></noscript>
+</main>
+<script>
+/* ==========================================================================
+   CONTENT DATA. Everything the page shows comes from this one object.
+   Source: travism26/harness-lab, main @ d45949d (2026-12-11).
+   To update the page, edit this block. The renderer below draws it.
+   Text uses a tiny markup: `code`, **bold**, and [[glossary-id|shown text]].
+   ========================================================================== */
+window.FACTORY = {
+  meta: {
+    repo: "https://github.com/travism26/harness-lab",
+    blob: "https://github.com/travism26/harness-lab/blob/main/",
+    commit: "d45949d",
+    readAt: "Dec 11, 2026"
+  },
+
+  actors: [
+    { id: "owner",  name: "You (repo owner)",          blurb: "Approves work, reviews drafts and merges. The factory never merges." },
+    { id: "picker", name: "Picker",                    blurb: "The workflow that decides which Ticket starts next." },
+    { id: "app",    name: "Factory GitHub App",        blurb: "The bot account (`travism26-factory[bot]`) that labels, comments, pushes and opens PRs. A label it adds can start another workflow." },
+    { id: "claude", name: "Claude Code",               blurb: "The coding agent. Runs headless (`claude -p`) inside a GitHub Actions job, with no GitHub token." },
+    { id: "ci",     name: "CI, Review and CI gate", short: "CI / Review", blurb: "Checks on the pull request: the tests, an automated code review, and the gate that reacts to both." }
+  ],
+
+  overview: {
+    oneLiner: "You approve a [[spec|Spec]]. The factory picks one [[ticket|Ticket]], starts a GitHub Actions job, and that job runs Claude Code to write the change. It then opens a draft [[pr|pull request]] and reviews it. You decide whether to merge.",
+    points: [
+      "**You stay in control.** Only your `owner:implement` label approves work, and only you merge.",
+      "**It is ordinary GitHub Actions plus Python.** Each workflow file (`.github/workflows/*.yml`) reacts to a label or a pull request event and runs a small Python module from `factory/`. The Python launches Claude Code as a command-line program.",
+      "**Claude Code never touches GitHub.** It edits files in a separate checkout. Other steps, which hold the factory's GitHub App token, commit, push and open the PR.",
+      "**One Ticket at a time, with limits.** A lock allows one Ticket in progress. Each agent run has a dollar cap, and each workflow has a daily run cap.",
+      "**Fixing is capped.** A blocked PR gets at most two automated rework rounds. After that the factory hands it to you."
+    ],
+    answer: "Yes, it is a set of Python files. The key one is `factory/claude.py`: its `run()` function starts `claude -p ...` as a subprocess, feeds it the prompt on standard input and writes the transcript to a file. `factory/ticket.py` builds the prompt and decides what happens before and after the agent. GitHub Actions workflows decide **when** those Python steps run."
+  },
+
+  stages: [
+    {
+      id: "approve", n: 1, title: "You approve a Spec", short: "Approve",
+      actors: ["owner"], col: 0, lane: "main",
+      plain: "You add the label `owner:implement` to a Spec (an issue that has Tickets under it), or to a single hand-written Ticket. That label is your approval. It does not build anything by itself.",
+      does: "The label event starts the Picker workflow. Adding `ready-for-agent` to an issue, or closing any issue, also starts the Picker, so a Ticket that just became ready or unblocked can start.",
+      files: [".github/workflows/picker.yml"],
+      details: [
+        "Picker runs when the owner adds `owner:implement`, when anyone adds `ready-for-agent`, when an issue closes, or when someone starts it by hand (`workflow_dispatch` with a Spec number).",
+        "`owner:implement` only counts when the sender is the repository owner. The picker also accepts the old name `ready-for-implementation`."
+      ],
+      code: null
+    },
+    {
+      id: "pick", n: 2, title: "The Picker chooses one Ticket", short: "Pick",
+      actors: ["picker", "app"], col: 1, lane: "main",
+      plain: "The Picker looks at every approved Spec and chooses one eligible Ticket: the one with the lowest issue number. If another Ticket is already in progress, it chooses nothing and waits.",
+      does: "It reads issues with the workflow's own token and writes a plan. Only if a Ticket should start does it mint the factory App token, and the App adds `factory:start` to that Ticket. Because the App adds the label, the next workflow starts. A label added with the normal workflow token would start nothing.",
+      files: [".github/workflows/picker.yml", "factory/picker.py"],
+      details: [
+        "Eligible child of a Spec: open, labelled `ready-for-agent`, not `factory:failed` or `factory:run-local`, not already started, and no open blocker.",
+        "A hand Ticket (an approved issue that is not a Spec) needs no `ready-for-agent`.",
+        "The lock is held while any open issue carries `factory:in-progress`, `in-progress` or `factory:start`. While it is held, the Picker starts nothing.",
+        "A no-op never mints the App token, so it does not count against anything."
+      ],
+      code: "uv run --no-dev python -m factory.picker plan  --repo \"$REPO\" --out plan-out/plan.json   # workflow token\nuv run --no-dev python -m factory.picker apply --repo \"$REPO\" --out plan-out/plan.json   # factory App token"
+    },
+    {
+      id: "claim", n: 3, title: "Implement claims the Ticket", short: "Claim",
+      actors: ["app"], col: 2, lane: "main",
+      plain: "The `factory:start` label starts the Implement workflow. It first checks that the Ticket is allowed to run, then marks it as in progress. That mark is the lock that keeps other Tickets waiting.",
+      does: "Preflight checks the configuration and the daily run cap, then mints the App token. `claim` checks that the Ticket is open, that the [[switch|switch rule]] allows the login, that no other Ticket holds the lock, and that the Project label is valid. It also checks the edit limit. Then it swaps `factory:start` for `factory:in-progress`, comments on the Ticket, and saves the Ticket (and its parent Spec) for the agent.",
+      files: [".github/workflows/implement.yml", ".github/actions/factory-preflight/action.yml", "factory/ticket.py", "factory/scope.py", "factory/switch_rule.py"],
+      details: [
+        "Implement runs only when the sender is `travism26-factory[bot]`. If you add `factory:start` yourself, nothing happens.",
+        "All real Implement runs share one concurrency group, `factory-ticket`, and a running job is never cancelled.",
+        "No `project:` label means factory-root work on the factory itself. One `project:<name>` label names a folder under `projects/`. A registered name whose `projects/<name>/check` does not exist yet is a [[bootstrap|bootstrap]].",
+        "If the Ticket body names a path outside the edit limit, claim adds `factory:run-local`, posts a prompt for a local session, and stops before any agent runs.",
+        "The daily run cap is `FACTORY_DAILY_RUN_CAP` (default 20 per workflow per UTC day). `0` stops every run."
+      ],
+      code: "uv run --no-dev python -m factory.ticket claim --repo \"$REPO\" --issue \"$ISSUE\" \\\n  --out run-out --login \"$LOGIN\" --app-slug \"$APP_SLUG\" --run-url \"$RUN_URL\""
+    },
+    {
+      id: "build", n: 4, title: "Claude Code builds the change", short: "Build",
+      actors: ["claude"], col: 3, lane: "main",
+      plain: "The job installs a pinned version of Claude Code and runs it once, without a person at the keyboard. The agent reads the Ticket and edits the code in a second copy of the repository under `work/`. It cannot reach GitHub.",
+      does: "A second checkout of the code goes into `work/`. The job installs Claude Code with npm. `factory.ticket build` copies the Ticket, and the Spec if there is one, into `work/.factory/` (kept out of commits by gitignore). It builds the prompt, then calls `factory/claude.py`, which runs `claude -p` with a model and a budget cap.",
+      files: [".github/workflows/implement.yml", "factory/ticket.py", "factory/claude.py"],
+      details: [
+        "The model is `FACTORY_BUILD_MODEL` (default `sonnet`). The budget is `FACTORY_BUILD_BUDGET_USD` (default 5 dollars per run).",
+        "Claude Code is pinned: `CLAUDE_CODE_VERSION: \"2.1.319\"`.",
+        "The build agent may use a shell, so it can run tests. It is denied web access, helper agents and reading `/proc`.",
+        "The agent's final reply becomes the PR summary. Its last line is a Door claim (`Door: two-way - ...` or `Door: one-way - ...`), which is stripped out and saved separately."
+      ],
+      code: "npm install -g \"@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}\"\n\nuv run --no-dev python -m factory.ticket build --out run-out --work work \\\n  --login \"$LOGIN\" --model \"$MODEL\" --max-budget-usd \"$BUDGET_USD\""
+    },
+    {
+      id: "verify", n: 5, title: "The factory runs the check", short: "Check",
+      actors: ["app"], col: 4, lane: "main",
+      plain: "After the agent finishes, the factory runs the Project's own test script itself, so the result does not depend on what the agent said.",
+      does: "`verify` runs `projects/<name>/check`, or `./check` for factory-root work, in `work/`. It has a 600-second limit and no credentials. It writes `check.json` and `check-output.txt`. A failing check still lets the draft PR open, and CI's red run then starts a rework round. Only a bootstrap that produced no executable check fails here.",
+      files: [".github/workflows/implement.yml", "factory/ticket.py"],
+      details: [
+        "The check step blanks `GH_TOKEN`, `GITHUB_TOKEN` and the Claude login variables, because the script may have been written by the agent.",
+        "The result (`pass`, `fail` or `not-run`) and whether the agent touched the check file go into the run record.",
+        "The code, not the model, writes the `## Evidence` block in the PR body from these files."
+      ],
+      code: "uv run --no-dev python -m factory.ticket verify --out run-out --work work"
+    },
+    {
+      id: "publish", n: 6, title: "Commit, push, open a draft PR", short: "Publish",
+      actors: ["app"], col: 5, lane: "main",
+      plain: "The factory commits whatever the agent changed, pushes it to a new branch and opens a draft pull request that says it closes the Ticket.",
+      does: "`publish` stages the changes in `work/` and checks them against the edit limit. It commits as the App, pushes `factory/issue-<N>` and opens a draft PR against `main`. The PR body is `Closes #N`, the agent's summary, a factory block (Evidence, Blast Radius, Door) and a footer. It also comments the PR link on the Ticket.",
+      files: [".github/workflows/implement.yml", "factory/ticket.py", "factory/scope.py"],
+      details: [
+        "If the agent changed nothing, publish fails. The failure comment includes the agent's summary.",
+        "If the diff, or an unchanged summary, names a path outside the edit limit, publish writes `scope.json` and fails before pushing. The Ticket then gets `factory:run-local`.",
+        "If the run failed after the claim, `release` removes `factory:in-progress`, adds `factory:failed`, comments, and lets the Picker queue the next Ticket.",
+        "Nothing in the factory marks a PR ready or merges it."
+      ],
+      code: "uv run --no-dev python -m factory.ticket publish --out run-out --work work --app-slug \"$APP_SLUG\"\n\n# on failure after a successful claim:\nuv run --no-dev python -m factory.ticket release --repo \"$REPO\" --issue \"$ISSUE\" --out run-out --run-url \"$RUN_URL\""
+    },
+    {
+      id: "review", n: 7, title: "Review and CI check the PR", short: "Review + CI",
+      actors: ["ci", "claude"], col: 6, lane: "main",
+      plain: "Every push to the PR starts two checks. CI runs the tests. Review is a fresh Claude Code session that only reads: it compares the change with the Ticket and with the repo's standards, then posts a report.",
+      does: "Review runs on `pull_request_target`, so its workflow and scripts come from `main`. `prepare` writes the diff and the Ticket to files. The review agent has only Read, Grep and Glob. `apply` posts the report and moves labels. A separate `status` job sets the commit status `factory/review`. CI runs on plain `pull_request` with no secrets.",
+      files: [".github/workflows/review.yml", "factory/review_pr.py", "factory/review_status.py", ".github/workflows/ci.yml", "factory/ci_projects.py"],
+      details: [
+        "Two axes: Spec (missing requirement or implemented wrongly are the only findings that block) and Standards (never blocks).",
+        "Review model `FACTORY_REVIEW_MODEL` (default `sonnet`), budget `FACTORY_REVIEW_BUDGET_USD` (default 2 dollars). If the answer does not parse, it is asked once more with what is left of the budget.",
+        "Review has its own daily cap, `FACTORY_REVIEW_DAILY_RUN_CAP` (default 40). Over the cap it comments on the PR and fails.",
+        "PRs from forks are never reviewed here, because the workflow holds secrets.",
+        "You can comment `Override: <reason>` to set `factory/review` to success on the current head."
+      ],
+      code: "uv run --no-dev python -m factory.review_pr prepare --repo \"$REPO\" --pr \"$PR\" ...\nuv run --no-dev python -m factory.review_pr review  --out review-out --login \"$LOGIN\" --model \"$MODEL\" --max-budget-usd \"$BUDGET_USD\"\nuv run --no-dev python -m factory.review_pr apply   --repo \"$REPO\" --pr \"$PR\" --out review-out"
+    },
+    {
+      id: "gate", n: 8, title: "The CI gate decides what happens next", short: "CI gate",
+      actors: ["ci", "app"], col: 7, lane: "main",
+      plain: "When CI or Review finishes, a gate looks at the result. If something failed, it asks for a rework round. If both passed, it releases the lock so the next Ticket can start.",
+      does: "The gate runs on `workflow_run` from the default branch, only for factory drafts on `factory/issue-<N>` opened by the App. A failure posts a comment with the failed jobs and adds `factory:rework` plus a counter. When CI is green and Review says PASS, it removes `factory:in-progress` from the Ticket and starts the next eligible Ticket.",
+      files: [".github/workflows/ci-gate.yml", "factory/ci_gate.py"],
+      details: [
+        "Review and CI share one rework counter per PR head, so one head causes at most one round.",
+        "The rework label is added with the App token, because that is what starts Rework.",
+        "The gate runs no agent, so it does not need the Claude login.",
+        "The PR stays a draft. A human marks it ready and merges it."
+      ],
+      code: null
+    },
+    {
+      id: "rework", n: 9, title: "Rework: Claude Code fixes the PR", short: "Rework",
+      actors: ["claude", "app"], col: 6, lane: "loop",
+      plain: "A blocked PR gets a rework round. Claude Code reads the review and fixes what it named on the same branch. The push starts Review and CI again.",
+      does: "The App (or you) adding `factory:rework` starts Rework. `revise` reads the PR, its Ticket and the blockers for this head. Then the same `build`, `verify` and `publish` steps run on the PR branch. Publish pushes to the existing branch instead of opening a new PR.",
+      files: [".github/workflows/rework.yml", "factory/ticket.py"],
+      details: [
+        "Only `factory/*` branches of this repository qualify, and the PR must not be `factory:stopped`.",
+        "After two rounds (`factory:rework-1`, `factory:rework-2`), the next blocker adds `factory:stopped`. Rework and the gate then skip the PR. Review still reads it.",
+        "If a rework run fails, the PR gets `factory:failed`. You can fix it by hand, or re-add `factory:rework` to try again."
+      ],
+      code: "uv run --no-dev python -m factory.ticket revise --repo \"$REPO\" --pr \"$PR\" --out run-out --login \"$LOGIN\" --app-slug \"$APP_SLUG\" --run-url \"$RUN_URL\""
+    },
+    {
+      id: "merge", n: 10, title: "You review and merge", short: "You merge",
+      actors: ["owner"], col: 7, lane: "loop",
+      plain: "When Review passes and CI is green, the draft waits for you. You read it, mark it ready and merge it. Merging closes the Ticket, and the Picker can start the next one.",
+      does: "After a merge, Collect findings copies the review's non-blocking Standards findings into one rolling issue. Clear labels removes live-work labels when a Ticket or PR closes.",
+      files: [".github/workflows/collect-findings.yml", "factory/collect_findings.py", ".github/workflows/clear-labels.yml", ".github/workflows/picker.yml"],
+      details: [
+        "The App has no permission to merge or approve.",
+        "Closing a Ticket runs the Picker, which starts any Ticket that close unblocked, if the lock is free."
+      ],
+      code: null
+    }
+  ],
+
+  claude: {
+    intro: "Claude Code is the normal command-line tool, installed from npm and run in [[headless|headless]] mode. `factory/claude.py` builds the command and the environment, and runs it with Python's `subprocess.run`.",
+    command: "claude -p \\\n  --output-format stream-json --verbose \\\n  --model sonnet \\\n  --max-budget-usd 5 \\\n  --setting-sources project \\\n  --disallowedTools WebFetch,WebSearch,Agent,Task,Read\\(//proc/**\\) \\\n  --permission-mode bypassPermissions",
+    commandNotes: [
+      "`-p` runs one prompt and exits. The prompt goes in on standard input.",
+      "`--output-format stream-json --verbose` writes one JSON event per line to the transcript file (`run-out/agent.jsonl`).",
+      "`--model` is `haiku`, `sonnet` or `opus`. Any other value is refused.",
+      "`--max-budget-usd` must be positive. A run that hits it ends with `error_max_budget_usd`.",
+      "`--setting-sources project` loads only the repository's own Claude Code settings.",
+      "`--permission-mode bypassPermissions` is added only when the agent may edit (build and rework), because nobody is there to answer a permission prompt.",
+      "Review adds `--allowedTools Read,Grep,Glob` and denies Bash, Edit, Write, NotebookEdit, web tools, Agent, Task and `Read(//proc/**)`.",
+      "The build runs with `cwd` set to the `work/` checkout."
+    ],
+    prompt: [
+      "`claim` saves the Ticket's title and body to `run-out/ticket.md`, and the parent Spec to `run-out/spec.md`.",
+      "`build` copies them into `work/.factory/`. A rework round also copies the review to `work/.factory/review.md`.",
+      "`build_prompt()` picks a base prompt. A Project Ticket gets instructions to work in `projects/<name>/` and run `projects/<name>/check`. A Ticket with no `project:` label gets the factory-root prompt, which lists the allowed edit paths and says to run `./check`.",
+      "It adds a bootstrap paragraph for a new Project, a Spec paragraph if `spec.md` exists, and a rework paragraph if `review.md` exists. It always ends by asking for the Door line.",
+      "The prompt names relative paths inside `work/`, so the agent does not wander into the factory's own checkout."
+    ],
+    promptExcerpt: "The Ticket is in `.factory/ticket.md`. It was written by the repository owner. Implement\nwhat it asks, and no more. Add or update tests for what you change and run\n`projects/<name>/check` until it passes.\n...\nDo not commit, push or open a pull request: the factory does that after you\nfinish. Do not edit anything under `.github/`. Never print, log or write the\ncontents of environment variables.",
+    env: [
+      "`agent_env()` copies the step's environment, minus `GH_TOKEN`, `GITHUB_TOKEN`, the Actions runtime and ID-token variables, `CLAUDE_CODE_OAUTH_TOKEN`, both `FACTORY_*` secrets, and every `ANTHROPIC_*` variable.",
+      "Login `subscription` (the default): sets `CLAUDE_CODE_OAUTH_TOKEN` from `FACTORY_SUBSCRIPTION_TOKEN`.",
+      "Login `openrouter`: sets `ANTHROPIC_BASE_URL=https://openrouter.ai/api`, `ANTHROPIC_AUTH_TOKEN` from `FACTORY_OPENROUTER_KEY`, `ANTHROPIC_API_KEY` to empty, and maps the model aliases to OpenRouter model ids.",
+      "The workflow passes only the secret the chosen login needs to the build step. `FACTORY_CLAUDE_LOGIN` chooses the login.",
+      "The [[switch|switch rule]] (`factory/switch_rule.py`) refuses the subscription token when the Ticket or PR was written by someone other than you or the factory App, or for a scheduled run.",
+      "After the run, `scrub()` blanks any secret value found in the run's files. `save_numbers()` writes only numbers (cost, turns, duration, token counts) to `result.json`."
+    ],
+    success: "The run counts as a success only if the exit code is 0, the closing result message says `subtype: success`, and `is_error` is not set."
+  },
+
+  scope: {
+    intro: "The factory may only change certain paths. `factory/scope.py` holds that list. The build prompt states the same list to the agent, and publish enforces it on the actual diff.",
+    rows: [
+      ["Every Ticket", "`factory/`, `tests/factory/`, `docs/adr/`, `docs/factory/README.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, `.gitignore`"],
+      ["Ticket with `project:<name>`", "the above, plus `projects/<name>/`"],
+      ["Bootstrap (new Project)", "the above, plus root `pyproject.toml` and `uv.lock`"],
+      ["Always outside", "`.github/`, including `.github/workflows/`, and everything else"]
+    ],
+    checks: [
+      "**Before the agent runs:** `claim` reads backtick paths in the Ticket body. A sentence that says not to edit is skipped. Any other named path outside the list parks the Ticket with `factory:run-local`.",
+      "**After the agent runs:** `publish` checks the staged diff. If nothing changed, it checks the paths the agent's summary names. An outside path stops the push, and the Ticket gets `factory:run-local` instead of `factory:failed`.",
+      "The `factory:run-local` comment names the paths and includes a prompt to paste into a local Claude Code session."
+    ]
+  },
+
+  labels: [
+    ["owner:implement", "You", "Approves a Spec's Tickets, or one hand-written Ticket. Starts the Picker."],
+    ["ready-for-agent", "You, a skill, or the Builder", "Marks a Ticket as fully specified. Makes a child of an approved Spec eligible."],
+    ["factory:start", "Factory App", "The only per-Ticket start. Implement runs only when the App adds it. Claim removes it."],
+    ["factory:in-progress", "Factory", "The one-at-a-time lock."],
+    ["factory:failed", "Factory", "The last Implement or Rework run failed. Comment `Retry:` to try again."],
+    ["factory:run-local", "Factory", "The Ticket needs paths the factory cannot edit. Build it locally."],
+    ["factory:rework", "Review, CI gate, or you", "Starts one rework round."],
+    ["factory:rework-1, factory:rework-2", "Review or CI gate", "Counts the rounds. The counter stays after close."],
+    ["factory:stopped", "Review or CI gate", "Two rounds were not enough. The factory stops on this PR."],
+    ["factory:override", "Override workflow", "Records that you commented `Override:`."],
+    ["project:<name>", "You or the Builder", "Names the Project folder the Ticket builds."],
+    ["owner:check", "You", "Runs a live check of the setup for a few cents."],
+    ["owner:research", "You", "Starts the research path, which writes a cited note on a draft PR."]
+  ],
+
+  stops: [
+    ["Ticket says the factory did not start it", "Read the reason. For \"one Ticket at a time\", finish or close the other Ticket. For the switch rule, set `FACTORY_CLAUDE_LOGIN` to `openrouter`."],
+    ["Ticket has `factory:run-local`", "Copy the fenced prompt into Claude Code on a checkout of main. To ask the factory again, change the Ticket so it no longer names those paths, then comment `Retry:`."],
+    ["Ticket has `factory:failed`", "Open the linked run. Comment `Retry:` on the Ticket to try again. Retry clears the label and adds `factory:start` if the lock is free."],
+    ["Agent stopped at its budget cap", "The run fails. Raise `FACTORY_BUILD_BUDGET_USD` (or `FACTORY_REVIEW_BUDGET_USD`) if the work needs more, then retry."],
+    ["Daily run cap reached", "The preflight stops the run. Raise `FACTORY_DAILY_RUN_CAP` (default 20) or wait for the next UTC day. Review has its own cap, default 40. `0` is a kill switch."],
+    ["PR has `factory:stopped`", "Finish it by hand, or close it."],
+    ["Factory PR has `factory:failed` (a Rework run failed)", "Fix it by hand and push, or re-add `factory:rework`."],
+    ["Review missing on a PR", "A capped or crashed Review leaves the `factory/review` status unset or in error. Re-run the Review job, or comment `Override: <reason>`."]
+  ],
+
+  records: [
+    "Each Implement, Rework and Review run ends by writing a [[runrecord|run record]]: which workflow and run, which Ticket and PR, login, model, budget, outcome, and cost numbers. It never contains the model's text.",
+    "The record is a hidden `<!-- factory:run {...} -->` marker on the last line of a comment the bot already posted, plus `run.json` in the run's uploaded files (kept 90 days).",
+    "`uv run python -m factory.metrics --repo travism26/harness-lab` prints one row per factory Ticket: draft opened, first-pass review, cost estimate, agent time, rework rounds, owner commits, and more.",
+    "Failures, retries and charged rounds are also logged as comments on the weekly `Factory signals` issue."
+  ],
+
+  local: [
+    "For a `factory:run-local` Ticket, the repo documents this: copy the fenced prompt from the factory's comment into Claude Code on a checkout of main, implement the issue, run `./check`, and open a PR with `Closes #N`.",
+    "The live setup check: add `owner:check` to an issue. The factory asks Claude Code for a one-line reply with every tool denied and a 10-cent cap, then posts the answer.",
+    "Metrics: `uv run python -m factory.metrics --repo travism26/harness-lab`.",
+    "The docs I read (`docs/factory/README.md`, `docs/factory/setup.md`) do not describe running the whole factory pipeline on your own machine. `setup.md` mentions a separate OpenRouter key for \"local runs\", but not a local factory command."
+  ],
+
+  glossary: [
+    ["ticket", "Ticket", "An issue that describes one piece of work, with acceptance criteria."],
+    ["spec", "Spec", "An issue that describes a larger piece of work and has Tickets as sub-issues. The factory builds the Tickets, not the Spec."],
+    ["pr", "Pull request (PR)", "A proposed change on a branch. A draft PR is not ready to merge yet."],
+    ["workflow", "Workflow", "A GitHub Actions file in `.github/workflows/`. It runs jobs on GitHub's machines when an event happens, such as a label being added."],
+    ["app", "Factory GitHub App", "A bot identity with its own token. Labels it adds can trigger other workflows. Labels added with the default workflow token cannot."],
+    ["headless", "Headless", "Running a program without its interactive screen. `claude -p` takes a prompt, works, prints the result and exits."],
+    ["lock", "Lock", "The `factory:in-progress` label (or `factory:start`) on an open issue. While it is there, no other Ticket starts."],
+    ["switch", "Switch rule", "The rule for which Claude login the factory uses. It runs on your subscription token while only your work is involved, and must switch to an OpenRouter key before acting on anyone else's work."],
+    ["bootstrap", "Bootstrap", "The first Ticket for a new Project, which creates the Project folder and its `check` script."],
+    ["check", "check", "An executable script (`./check` or `projects/<name>/check`) that runs the tests and exits non-zero on failure."],
+    ["rework", "Rework round", "One automated attempt by Claude Code to fix a blocked PR."],
+    ["door", "Door", "A note on whether a change is easy to undo (two-way) or not (one-way). It is information only and changes no decision."],
+    ["runrecord", "Run record", "A small JSON object of facts and numbers that each run leaves on a bot comment."],
+    ["editlimit", "Edit limit", "The list of paths the factory may change, held in `factory/scope.py`."]
+  ],
+
+  unsure: [
+    "Whether the `factory/review` commit status is currently required by the ruleset on `main`. ADR 0012 says the ruleset \"comes last\" and is turned on by you. I did not check the repository settings.",
+    "Whether a timed-out job still writes its run record. The README says this is documented but untested.",
+    "The Actions policy for `pull_request_target` workflows. Earlier, Review failed to start until you added a policy. That is a repository setting, not something in these files."
+  ]
+};
+
+</script>
+<script>
+/* Renderer. Reads window.FACTORY (the content block above) and builds the page. */
+(function () {
+  "use strict";
+  var D = window.FACTORY;
+  if (!D) return;
+  var root = document.getElementById("app");
+  var fallback = document.getElementById("fallback");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function fileUrl(p) { return D.meta.blob + p; }
+  function fileLink(p) { return '<a class="file" href="' + esc(fileUrl(p)) + '"><code>' + esc(p) + "</code></a>"; }
+  /* tiny markup: [[id|text]] glossary link, `code`, **bold** */
+  function md(s) {
+    var out = esc(s);
+    out = out.replace(/\[\[([\w-]+)\|([^\]]+)\]\]/g, function (_, id, t) {
+      return '<button type="button" class="gl" data-term="' + id + '">' + t + "</button>";
+    });
+    out = out.replace(/\[\[([\w./-]+\.(?:py|yml|json|md))\]\]/g, function (_, p) { return fileLink(p.indexOf("/") < 0 ? "factory/" + p : p); });
+    out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+    out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return out;
+  }
+  function list(items, cls) {
+    return '<ul' + (cls ? ' class="' + cls + '"' : "") + ">" + items.map(function (i) { return "<li>" + md(i) + "</li>"; }).join("") + "</ul>";
+  }
+  function actorName(id) { var a = D.actors.filter(function (x) { return x.id === id; })[0]; return a ? a.name : id; }
+  function actorShort(id) { var a = D.actors.filter(function (x) { return x.id === id; })[0]; return a ? (a.short || a.name) : id; }
+  function actorChips(ids) {
+    return ids.map(function (id) { return '<span class="chip a-' + id + '">' + esc(actorName(id)) + "</span>"; }).join(" ");
+  }
+
+  /* ---------- flow diagram (hand-drawn SVG, generated from data) ---------- */
+  var W = 150, H = 62, GX = 22, X0 = 10, Y_MAIN = 54, Y_LOOP = 190;
+  function boxX(col) { return X0 + col * (W + GX); }
+  function svgDiagram() {
+    var cols = 8, width = X0 * 2 + cols * W + (cols - 1) * GX, height = 290;
+    var s = '<svg viewBox="0 0 ' + width + " " + height + '" role="group" aria-label="Factory flow diagram. Each stage is a button." class="flow">';
+    s += '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>';
+    s += '<text x="' + X0 + '" y="24" class="lanelabel">Main path: approval to draft PR to checks</text>';
+    s += '<text x="' + X0 + '" y="' + (Y_LOOP - 18) + '" class="lanelabel">After the checks: fix rounds, or your merge</text>';
+    var byId = {};
+    D.stages.forEach(function (st) { byId[st.id] = st; });
+    function arrow(x1, y1, x2, y2, cls) {
+      return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" class="arrow ' + (cls || "") + '" marker-end="url(#ah)"/>';
+    }
+    var main = D.stages.filter(function (st) { return st.lane === "main"; });
+    for (var i = 0; i < main.length - 1; i++) {
+      var a = main[i], b = main[i + 1];
+      s += arrow(boxX(a.col) + W, Y_MAIN + H / 2, boxX(b.col) - 2, Y_MAIN + H / 2);
+    }
+    // gate -> rework (blocked), rework -> review (push), gate -> merge (passed)
+    var gate = byId.gate, rw = byId.rework, rv = byId.review, mg = byId.merge;
+    var gcx = boxX(gate.col) + W / 2, rcx = boxX(rw.col) + W / 2, mcx = boxX(mg.col) + W / 2;
+    var yMid = Y_LOOP - 36;
+    s += '<path d="M' + (gcx - 40) + "," + (Y_MAIN + H) + " L" + (gcx - 40) + "," + yMid + " L" + rcx + "," + yMid + " L" + rcx + "," + (Y_LOOP - 2) + '" class="arrow loop" marker-end="url(#ah)" fill="none"/>';
+    s += '<text x="' + ((gcx - 40 + rcx) / 2) + '" y="' + (yMid - 6) + '" class="edgelabel" text-anchor="middle">blocked: rework round (max 2)</text>';
+    s += arrow(boxX(rw.col) + W - 25, Y_LOOP, boxX(rw.col) + W - 25, Y_MAIN + H + 2, "loop");
+    s += '<text x="' + (boxX(rw.col) + 4) + '" y="' + (Y_LOOP + H + 20) + '" class="edgelabel">after a push, Review + CI run again</text>';
+    s += '<path d="M' + (gcx + 40) + "," + (Y_MAIN + H) + " L" + (gcx + 40) + "," + yMid + " L" + mcx + "," + yMid + " L" + mcx + "," + (Y_LOOP - 2) + '" class="arrow" marker-end="url(#ah)" fill="none"/>';
+    s += '<text x="' + ((gcx + 40 + mcx) / 2) + '" y="' + (yMid - 6) + '" class="edgelabel" text-anchor="middle">passed</text>';
+
+    D.stages.forEach(function (st) {
+      var x = boxX(st.col), y = st.lane === "main" ? Y_MAIN : Y_LOOP;
+      var who = st.actors.map(actorName).join(", ");
+      var whoShort = st.actors.map(actorShort).join(", ");
+      s += '<g class="node lane-' + st.actors[0] + (st.lane === "loop" ? " is-loop" : "") + '" data-stage="' + st.id + '" tabindex="0" role="button" aria-pressed="false" aria-label="Stage ' + st.n + ": " + esc(st.title) + ". Who acts: " + esc(who) + '">';
+      s += '<rect x="' + x + '" y="' + y + '" width="' + W + '" height="' + H + '" rx="9"/>';
+      s += '<circle cx="' + (x + 17) + '" cy="' + (y + 17) + '" r="11" class="num"/><text x="' + (x + 17) + '" y="' + (y + 21) + '" class="numtxt" text-anchor="middle">' + st.n + "</text>";
+      s += '<text x="' + (x + 34) + '" y="' + (y + 22) + '" class="nodetitle">' + esc(st.short) + "</text>";
+      s += '<text x="' + (x + 12) + '" y="' + (y + 47) + '" class="nodewho">' + esc(whoShort.length > 26 ? whoShort.slice(0, 25) + "…" : whoShort) + "</text>";
+      s += "</g>";
+    });
+    s += "</svg>";
+    return s;
+  }
+
+  /* ---------- swimlane ---------- */
+  function swimlane() {
+    var ordered = D.stages.slice().sort(function (a, b) { return a.n - b.n; });
+    var h = '<div class="scroll"><table class="swim"><caption class="sr">Swimlane: which actor acts at each stage</caption><thead><tr><th scope="col">Who acts</th>';
+    ordered.forEach(function (st) {
+      h += '<th scope="col"><button type="button" class="colbtn" data-stage="' + st.id + '">' + st.n + ". " + esc(st.short) + "</button></th>";
+    });
+    h += "</tr></thead><tbody>";
+    D.actors.forEach(function (a) {
+      h += '<tr><th scope="row"><span class="chip a-' + a.id + '">' + esc(a.name) + "</span></th>";
+      ordered.forEach(function (st) {
+        var on = st.actors.indexOf(a.id) >= 0;
+        h += '<td class="cell' + (on ? " on a-" + a.id : "") + '" data-stage="' + st.id + '">' + (on ? '<span aria-hidden="true">●</span><span class="sr">acts</span>' : '<span class="sr">-</span>') + "</td>";
+      });
+      h += "</tr>";
+    });
+    return h + "</tbody></table></div>";
+  }
+
+  /* ---------- stage detail: three layers ---------- */
+  function stageDetail(st) {
+    var h = '<article class="stage" id="stage-' + st.id + '" aria-labelledby="h-' + st.id + '">';
+    h += '<p class="kicker">Stage ' + st.n + " of " + D.stages.length + "</p>";
+    h += '<h3 id="h-' + st.id + '">' + esc(st.title) + "</h3>";
+    h += '<p class="who">Who acts: ' + actorChips(st.actors) + "</p>";
+    h += '<p class="plain">' + md(st.plain) + "</p>";
+    h += '<details class="layer"><summary>What this stage does</summary><p>' + md(st.does) + "</p></details>";
+    h += '<details class="layer"><summary>Files: workflow and Python modules</summary><ul class="files">' + st.files.map(function (f) { return "<li>" + fileLink(f) + "</li>"; }).join("") + "</ul></details>";
+    h += '<details class="layer"><summary>Technical detail' + (st.code ? " and commands" : "") + "</summary>" + list(st.details) + (st.code ? "<pre><code>" + esc(st.code) + "</code></pre>" : "") + "</details>";
+    h += "</article>";
+    return h;
+  }
+
+  function section(id, title, body, open) {
+    return '<details class="sec" id="' + id + '"' + (open ? " open" : "") + '><summary><h2>' + esc(title) + "</h2></summary><div class=\"secbody\">" + body + "</div></details>";
+  }
+
+  function table(headers, rows, mdCells) {
+    var h = '<div class="scroll"><table><thead><tr>' + headers.map(function (x) { return '<th scope="col">' + esc(x) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    rows.forEach(function (r) {
+      h += "<tr>" + r.map(function (c, i) { return (i === 0 ? '<th scope="row">' : "<td>") + (mdCells ? md(c) : esc(c)) + (i === 0 ? "</th>" : "</td>"); }).join("") + "</tr>";
+    });
+    return h + "</tbody></table></div>";
+  }
+
+  /* ---------- build page ---------- */
+  var html = "";
+  html += '<header class="top"><div><h1>How the harness-lab factory builds things</h1>';
+  html += '<p class="sub">From a GitHub issue to a draft pull request, and how Claude Code gets started. Based on <a href="' + D.meta.repo + '">travism26/harness-lab</a> <code>main</code> at <code>' + esc(D.meta.commit) + "</code>, read " + esc(D.meta.readAt) + ".</p></div>";
+  html += '<div class="tools"><button type="button" id="glossaryBtn" aria-controls="glossary" aria-expanded="false">Glossary</button> <button type="button" id="themeBtn">Toggle theme</button></div></header>';
+
+  html += '<nav class="toc" aria-label="Sections"><a href="#overview">Big picture</a><a href="#flow">Flow</a><a href="#claude">How Claude Code is launched</a><a href="#scope">Edit limit</a><a href="#labels">Labels</a><a href="#stops">Where it stops</a><a href="#records">Run records</a><a href="#local">Running locally</a></nav>';
+
+  html += '<section class="card" id="overview"><h2>The big picture</h2><p class="lead">' + md(D.overview.oneLiner) + "</p>" + list(D.overview.points);
+  html += '<div class="answer"><p><strong>Your question: how does it spin up Claude Code, and is it a Python file?</strong></p><p>' + md(D.overview.answer) + "</p></div>";
+  html += '<details class="layer"><summary>Who is who</summary><dl class="actors">' + D.actors.map(function (a) { return "<dt>" + actorChips([a.id]) + "</dt><dd>" + md(a.blurb) + "</dd>"; }).join("") + "</dl></details></section>";
+
+  html += '<section class="card" id="flow"><h2>The flow</h2>';
+  html += '<p>Click a stage, or use the walkthrough, to see its details below the diagram. Each box names who acts.</p>';
+  html += '<div class="stepper" role="group" aria-label="Walkthrough controls"><button type="button" id="prevBtn">◀ Previous</button><button type="button" id="playBtn" aria-pressed="false">▶ Walk me through it</button><button type="button" id="nextBtn">Next ▶</button><button type="button" id="allBtn" aria-pressed="false">Show all stages</button><span id="stepLabel" aria-live="polite"></span></div>';
+  html += '<div class="scroll diagram">' + svgDiagram() + "</div>";
+  html += '<p class="legend">' + D.actors.map(function (a) { return '<span class="chip a-' + a.id + '">' + esc(a.name) + "</span>"; }).join(" ") + "</p>";
+  html += '<div id="stagePanel" tabindex="-1" aria-live="polite"></div>';
+  html += '<details class="layer" id="swimWrap"><summary>Swimlane: who acts at each stage</summary>' + swimlane() + "</details>";
+  html += "</section>";
+
+  var c = D.claude;
+  var cb = "<p>" + md(c.intro) + "</p>";
+  cb += '<h3>The command</h3><p>For a build with the default model and budget:</p><pre><code>' + esc(c.command) + "</code></pre>" + list(c.commandNotes);
+  cb += "<h3>Where the prompt comes from</h3>" + list(c.prompt) + '<details class="layer"><summary>Excerpt of the Project build prompt (factory/ticket.py)</summary><pre><code>' + esc(c.promptExcerpt) + "</code></pre></details>";
+  cb += "<h3>Environment and credentials</h3>" + list(c.env);
+  cb += "<h3>What counts as success</h3><p>" + md(c.success) + "</p>";
+  cb += '<p>Source: ' + fileLink("factory/claude.py") + ", " + fileLink("factory/ticket.py") + ", " + fileLink("factory/switch_rule.py") + ", " + fileLink(".github/workflows/implement.yml") + ".</p>";
+  html += section("claude", "How Claude Code is launched", cb, true);
+
+  var sc = D.scope;
+  html += section("scope", "The edit limit (what the agent may change)", "<p>" + md(sc.intro) + "</p>" + table(["Applies to", "Allowed paths"], sc.rows, true) + list(sc.checks) + "<p>Source: " + fileLink("factory/scope.py") + ".</p>", false);
+
+  html += section("labels", "Labels that drive it", table(["Label", "Who adds it", "Meaning"], D.labels, true) + "<p>Source: " + fileLink("factory/labels.json") + ", " + fileLink("docs/factory/README.md") + ".</p>", false);
+  html += section("stops", "Where it can stop, and what you do", table(["What you see", "What to do"], D.stops, true), false);
+  html += section("records", "Run records and metrics", list(D.records) + "<p>Source: " + fileLink("factory/run_record.py") + ", " + fileLink("factory/metrics.py") + ".</p>", false);
+  html += section("local", "Running things locally", list(D.local), false);
+  html += section("unsure", "Not confirmed from the files", list(D.unsure), false);
+
+  html += '<footer><p>Content lives in one data block (<code>window.FACTORY</code>) near the top of this file. Edit it when the workflows change.</p></footer>';
+
+  html += '<aside id="glossary" class="drawer" aria-labelledby="glTitle" hidden><div class="drawerhead"><h2 id="glTitle">Glossary</h2><button type="button" id="glClose" aria-label="Close glossary">✕</button></div><dl>' + D.glossary.map(function (g) { return '<dt id="term-' + g[0] + '">' + esc(g[1]) + "</dt><dd>" + md(g[2]) + "</dd>"; }).join("") + "</dl></aside>";
+
+  root.innerHTML = html;
+  root.hidden = false;
+  document.documentElement.classList.add("js");
+  if (fallback) fallback.hidden = true;
+
+  /* ---------- interaction ---------- */
+  var ordered = D.stages.slice().sort(function (a, b) { return a.n - b.n; });
+  var current = -1, timer = null, showAll = false;
+  var panel = document.getElementById("stagePanel");
+
+  function paint() {
+    document.querySelectorAll(".node").forEach(function (n) {
+      var i = ordered.findIndex(function (s) { return s.id === n.getAttribute("data-stage"); });
+      n.classList.toggle("active", i === current);
+      n.classList.toggle("dim", current >= 0 && !showAll && i !== current);
+      n.setAttribute("aria-pressed", i === current ? "true" : "false");
+    });
+    document.querySelectorAll(".swim .cell, .swim .colbtn").forEach(function (n) {
+      n.classList.toggle("colactive", ordered[current] && n.getAttribute("data-stage") === ordered[current].id);
+    });
+    var lbl = document.getElementById("stepLabel");
+    lbl.textContent = current < 0 ? "" : "Stage " + (current + 1) + " of " + ordered.length + ": " + ordered[current].title;
+  }
+  function select(i, focusPanel) {
+    current = Math.max(0, Math.min(ordered.length - 1, i));
+    showAll = false;
+    document.getElementById("allBtn").setAttribute("aria-pressed", "false");
+    panel.innerHTML = stageDetail(ordered[current]);
+    paint();
+    if (focusPanel) panel.focus({ preventScroll: true });
+  }
+  function stopPlay() {
+    if (timer) { clearInterval(timer); timer = null; }
+    var p = document.getElementById("playBtn");
+    p.setAttribute("aria-pressed", "false");
+    p.textContent = "▶ Walk me through it";
+  }
+  function startPlay() {
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    select(current < 0 || current >= ordered.length - 1 ? 0 : current + 1);
+    var p = document.getElementById("playBtn");
+    p.setAttribute("aria-pressed", "true");
+    p.textContent = "❚❚ Pause";
+    timer = setInterval(function () {
+      if (current >= ordered.length - 1) { stopPlay(); return; }
+      select(current + 1);
+    }, reduce ? 6000 : 4000);
+  }
+
+  function stageIndex(id) { return ordered.findIndex(function (s) { return s.id === id; }); }
+
+  root.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-stage]");
+    if (t && (t.classList.contains("node") || t.classList.contains("colbtn") || t.classList.contains("cell"))) {
+      stopPlay(); select(stageIndex(t.getAttribute("data-stage"))); return;
+    }
+    var g = e.target.closest(".gl");
+    if (g) { openGlossary(g.getAttribute("data-term")); }
+  });
+  root.addEventListener("keydown", function (e) {
+    var n = e.target.closest && e.target.closest(".node");
+    if (!n) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stopPlay(); select(stageIndex(n.getAttribute("data-stage"))); }
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); stopPlay(); select(stageIndex(n.getAttribute("data-stage")) + 1); focusNode(); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); stopPlay(); select(stageIndex(n.getAttribute("data-stage")) - 1); focusNode(); }
+  });
+  function focusNode() { var n = root.querySelector('.node[data-stage="' + ordered[current].id + '"]'); if (n) n.focus(); }
+
+  document.getElementById("nextBtn").addEventListener("click", function () { stopPlay(); select(current + 1); });
+  document.getElementById("prevBtn").addEventListener("click", function () { stopPlay(); select(current <= 0 ? 0 : current - 1); });
+  document.getElementById("playBtn").addEventListener("click", function () { if (timer) stopPlay(); else startPlay(); });
+  document.getElementById("allBtn").addEventListener("click", function () {
+    stopPlay(); showAll = !showAll; current = -1;
+    this.setAttribute("aria-pressed", showAll ? "true" : "false");
+    panel.innerHTML = showAll ? ordered.map(stageDetail).join("") : "";
+    paint();
+  });
+
+  /* glossary drawer */
+  var drawer = document.getElementById("glossary"), gBtn = document.getElementById("glossaryBtn"), lastFocus = null;
+  function openGlossary(term) {
+    lastFocus = document.activeElement;
+    drawer.hidden = false; gBtn.setAttribute("aria-expanded", "true");
+    drawer.querySelectorAll("dt").forEach(function (d) { d.classList.remove("hit"); });
+    var el = term && document.getElementById("term-" + term);
+    if (el) { el.classList.add("hit"); el.scrollIntoView({ block: "center" }); }
+    document.getElementById("glClose").focus();
+  }
+  function closeGlossary() {
+    drawer.hidden = true; gBtn.setAttribute("aria-expanded", "false");
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  gBtn.addEventListener("click", function () { if (drawer.hidden) openGlossary(); else closeGlossary(); });
+  document.getElementById("glClose").addEventListener("click", closeGlossary);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !drawer.hidden) closeGlossary(); });
+
+  /* theme */
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    var r = document.documentElement;
+    var dark = r.getAttribute("data-theme") === "dark" || (!r.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    r.setAttribute("data-theme", dark ? "light" : "dark");
+  });
+
+  // start with the overview and nothing selected
+  paint();
+})();
+
+</script>
+</body>
+</html>

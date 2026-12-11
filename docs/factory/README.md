@@ -1,5 +1,7 @@
 # The factory
 
+Interactive walkthrough: [explainer.html](explainer.html) (open the file locally in a browser).
+
 The factory is the GitHub Actions setup that turns labelled Tickets into draft PRs against this
 repository, with a review step on every PR. It builds the harness. From episode 1, every change is a
 Ticket for the factory. The workflows are adapted from
