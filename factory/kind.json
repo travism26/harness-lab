@@ -1,0 +1,15 @@
+{
+  "name": "ticket",
+  "base_branch": "main",
+  "projects_dir": "projects",
+  "edit_list": {
+    "root_dirs": ["factory", "tests/factory", "docs/adr"],
+    "root_files": ["docs/factory/README.md", "GLOSSARY.md", "GLOSSARY-MAP.md", ".gitignore"],
+    "bootstrap_files": ["pyproject.toml", "uv.lock"]
+  },
+  "check": {
+    "root": "./check",
+    "timeout_seconds": 600
+  },
+  "prompts": {}
+}

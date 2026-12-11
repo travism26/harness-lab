@@ -1,11 +1,12 @@
 import argparse
+import dataclasses
 import json
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from factory import scope, ticket
+from factory import kind, scope, ticket
 from factory.claude import Result
 from factory.github import GitHubError
 from factory.review_pr import LEGACY_STOPPED_LABEL, MARKER
@@ -618,7 +619,10 @@ def test_check_output_keeps_the_last_200_lines(tmp_path):
 
 
 def test_a_check_that_times_out_is_a_fail(tmp_path, monkeypatch):
-    monkeypatch.setattr(ticket, "CHECK_TIMEOUT_SECONDS", 1)
+    real = kind.get()
+    monkeypatch.setattr(
+        kind, "get", lambda: dataclasses.replace(real, check_timeout_seconds=1)
+    )
     out, work = _wrote(
         tmp_path, "#!/bin/sh\nsleep 5\n", bootstrap=False, project="harness"
     )
