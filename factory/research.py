@@ -34,7 +34,7 @@ import re
 import sys
 from pathlib import Path
 
-from factory import claude, record, research_note, review_pr
+from factory import claude, kind, record, research_note, review_pr
 from factory.github import (
     GitHub,
     GitHubError,
@@ -46,7 +46,6 @@ from factory.github import (
 from factory.review_pr import READ_TOOLS
 from factory.switch_rule import LOGINS, refusal
 from factory.ticket import (
-    BASE_BRANCH,
     OPENED_PREFIX,
     PROGRESS_LABEL,
     PROGRESS_LABELS,
@@ -396,7 +395,7 @@ def publish(args, gh: GitHub | None = None) -> int:
     _git(work, "push", "-q", remote, f"HEAD:refs/heads/{branch}")
     url = gh.create_draft_pr(
         args.repo,
-        BASE_BRANCH,
+        kind.get().base_branch,
         branch,
         f"Research note: {title}",
         write_comment(out, "pr-body.md", pr_body(args.issue)),

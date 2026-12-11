@@ -39,7 +39,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from factory import claude, signals
+from factory import claude, kind, signals
 from factory.github import (
     DOOR_FILE,
     DOOR_NOT_STATED,
@@ -572,7 +572,7 @@ def render_report(
 
 # ---- the prompt ------------------------------------------------------------
 
-_PROMPT = """You are reviewing a finished change along two separate axes, Spec and \
+_INSTRUCTIONS = """You are reviewing a finished change along two separate axes, Spec and \
 Standards. Do not edit any file and do not run anything: you have no shell and no \
 write tools. Read files only.
 
@@ -612,7 +612,9 @@ names, duplicated logic, abstraction the requirement doesn't need) as "baseline_
 
 Keep the axes separate.
 
-## Door
+"""
+
+_CONTRACT = """## Door
 Also make your own Door call on the change, from the diff alone. "two-way" means \
 reverting the merge restores the old state. "one-way" means it does not (data dropped or \
 migrated, something published or sent, a shared contract changed). If in doubt, answer \
@@ -625,6 +627,8 @@ Respond with ONLY this JSON object:
   "standards_findings": [{{"kind": "repo_standard"|"baseline_smell", \
 "description": "...", "resolution": "...", "file_path": "path:line or null"}}],
   "door": "two-way"|"one-way", "door_reason": "<one sentence>"}}"""
+
+_PROMPT = _INSTRUCTIONS + _CONTRACT
 
 
 _CI_NOTE = """
@@ -648,7 +652,9 @@ def build_prompt(ctx: dict, out: Path) -> str:
             "It closes no Ticket, so treat that text as the Ticket and say so in "
             "spec_summary."
         )
-    prompt = _PROMPT.format(
+    override = kind.get().prompt_text("review")
+    instructions = _INSTRUCTIONS if override is None else override.rstrip("\n") + "\n\n"
+    prompt = (instructions + _CONTRACT).format(
         diff_path=out / "diff.patch",
         pr_ref=f"{ctx['repo']}#{ctx['pr']}",
         base_sha=ctx["base_sha"],

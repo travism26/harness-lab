@@ -96,6 +96,10 @@ _Avoid_: Report, research result, results file
 A rule that limits what the factory can do on its own, such as draft-only PRs or the rework cap.
 _Avoid_: Guardrail, limit
 
+**Kind**:
+The job a Factory is set up for, and the per-repository values in `factory/kind.json` that go with it: the base branch, the Projects folder, the edit list, the Lab check and its timeout, and optional prompt files. A Kind holds no Brake.
+_Avoid_: Config, profile, template
+
 **Stand-in service**:
 A tiny fake of a real service, such as an auth server that always grants access, so AI can build and test code against it.
 _Avoid_: Mock, stub, fixture

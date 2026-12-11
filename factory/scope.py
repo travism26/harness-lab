@@ -1,6 +1,7 @@
 """Whether a path is inside the factory's allowed edit list.
 
-The list is the one the build prompts already state (`factory/ticket.py`):
+The list is the one the build prompts already state (`factory/ticket.py`), read from
+`factory/kind.json`. On this repository it is:
 
 - every Ticket: `factory/`, `tests/factory/`, `docs/factory/README.md`, `GLOSSARY.md`,
   `GLOSSARY-MAP.md`, `docs/adr/`, `.gitignore`;
@@ -14,24 +15,22 @@ that list. It decides when a Ticket needs something outside it.
 
 import re
 from collections.abc import Iterable
+from functools import cache
 
+from factory import kind
 from factory.github import neutralize, neutralize_comments
 
 _SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-_PREFIXES = ("factory", "tests/factory", "docs/adr")
-_EXACT = frozenset(
-    {
-        "docs/factory/README.md",
-        "GLOSSARY.md",
-        "GLOSSARY-MAP.md",
-        ".gitignore",
-    }
-)
-_BOOTSTRAP_FILES = frozenset({"pyproject.toml", "uv.lock"})
-_ROOT_FILES = _EXACT | _BOOTSTRAP_FILES
-_TOP = re.compile(
-    r"^(?:factory|tests|docs|projects|experiments|\.claude|\.github)(?:/[\w.@+-]+)*$"
-)
+
+
+@cache
+def _top(projects_dir: str) -> re.Pattern:
+    return re.compile(
+        rf"^(?:factory|tests|docs|{re.escape(projects_dir)}|experiments|\.claude|\.github)"
+        r"(?:/[\w.@+-]+)*$"
+    )
+
+
 _TICK = re.compile(r"`([^`\n]+)`")
 _NEGATION = re.compile(
     r"(?i)\b(?:do not|don't|dont|must not|never|no)\s+edit\b|\bwithout editing\b"
@@ -56,20 +55,21 @@ def allowed(path: str, project: str | None, bootstrap: bool) -> bool:
     cleaned = _clean(path)
     if _broken(cleaned):
         return False
-    if cleaned in _EXACT or any(
-        cleaned == root or cleaned.startswith(root + "/") for root in _PREFIXES
+    k = kind.get()
+    if cleaned in k.root_files or any(
+        cleaned == root or cleaned.startswith(root + "/") for root in k.root_dirs
     ):
         return True
     if (
         project
         and _SLUG.fullmatch(project)
         and (
-            cleaned == f"projects/{project}"
-            or cleaned.startswith(f"projects/{project}/")
+            cleaned == f"{k.projects_dir}/{project}"
+            or cleaned.startswith(f"{k.projects_dir}/{project}/")
         )
     ):
         return True
-    return bool(bootstrap and cleaned in _BOOTSTRAP_FILES)
+    return bool(bootstrap and cleaned in k.bootstrap_files)
 
 
 def paths_named(text: str) -> list[str]:
@@ -78,6 +78,9 @@ def paths_named(text: str) -> list[str]:
     A path is a backtick token with a slash under a repo top-level directory, or one
     of the root files in the edit list plus `pyproject.toml` and `uv.lock`.
     """
+    k = kind.get()
+    root_files = {*k.root_files, *k.bootstrap_files}
+    top = _top(k.projects_dir)
     found: list[str] = []
     for sentence in re.split(r"\n+|(?<=[.!?])\s+", text or ""):
         if _NEGATION.search(sentence):
@@ -86,8 +89,8 @@ def paths_named(text: str) -> list[str]:
             path = _clean(match.group(1))
             if _broken(path) or path in found:
                 continue
-            named = path in _ROOT_FILES or (
-                "/" in path and _TOP.fullmatch(path) is not None
+            named = path in root_files or (
+                "/" in path and top.fullmatch(path) is not None
             )
             if named:
                 found.append(path)
@@ -132,6 +135,7 @@ def run_local_comment(
     paths: Iterable[str],
 ) -> str:
     """The one Ticket comment: why the factory stopped, then a prompt to paste into Claude Code."""
+    k = kind.get()
     shown = ", ".join(f"`{_show(path)}`" for path in paths)
     url = issue_url(repo, number)
     if parent is None:
@@ -139,10 +143,10 @@ def run_local_comment(
     else:
         parent_line = f"Parent spec: #{parent} ({issue_url(repo, parent)})."
     prompt = (
-        f'Check out main. Implement issue #{number} ({url}), "{_title(title)}", '
+        f'Check out {k.base_branch}. Implement issue #{number} ({url}), "{_title(title)}", '
         f"per its acceptance criteria. {parent_line} "
         f"Paths outside the allowed list: {shown}. "
-        f"Run ./check until it passes. "
+        f"Run {k.check_root} until it passes. "
         f"Open a pull request with `Closes #{number}`."
     )
     return (

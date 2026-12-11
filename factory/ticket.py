@@ -66,7 +66,7 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
-from factory import claude, scope, signals
+from factory import claude, kind, scope, signals
 from factory.ci_projects import changed_projects
 from factory.github import (
     DOOR_FILE,
@@ -98,9 +98,7 @@ RUN_LOCAL_LABEL = "factory:run-local"
 SCOPE_FILE = "scope.json"
 LOCK_LABELS = (PROGRESS_LABEL, "in-progress", START_LABEL)
 PROJECT_PREFIX = "project:"
-PROJECTS_DIR = "projects"
 BRANCH_PREFIX = "factory/"
-BASE_BRANCH = "main"
 # The agent may edit and run things in its checkout, but not reach the web or
 # spawn helpers, and not read /proc, where its own environment lives.
 DENIED_TOOLS = ["WebFetch", "WebSearch", "Agent", "Task", "Read(//proc/**)"]
@@ -180,10 +178,11 @@ def project_of(issue: dict, root: Path) -> tuple[str | None, bool]:
             f"`{PROJECT_PREFIX}{name}` is not a safe project name (use lowercase letters, "
             "digits and single hyphens, like `ai-gateway`)"
         )
-    check = root / PROJECTS_DIR / name / "check"
+    projects_dir = kind.get().projects_dir
+    check = root / projects_dir / name / "check"
     if check.is_file() and os.access(check, os.X_OK):
         return name, False
-    rel = f"{PROJECTS_DIR}/{name}/check"
+    rel = f"{projects_dir}/{name}/check"
     if check.exists():
         raise Refused(
             f"`{PROJECT_PREFIX}{name}` names no Project: there is no executable `{rel}`"
@@ -253,7 +252,7 @@ glossaries and decision records it points to, and follow them. Use the glossary'
 The Ticket is in `{ticket}`. It was written by the repository owner. Implement \
 what it asks, and no more. This Ticket has no `project:` label, so it is \
 factory-root work on the factory itself. Add or update tests for what you change \
-and run `./check` until it passes.
+and run `{check}` until it passes.
 
 Limit edits to the factory package (`factory/`), its tests (`tests/factory/`), \
 the factory doc (`docs/factory/README.md`), the lab glossary (`GLOSSARY.md`), \
@@ -369,6 +368,18 @@ def split_door(text: str) -> tuple[str, dict]:
     return head.rstrip(), {"door": match.group(1), "reason": reason}
 
 
+def _body(k: kind.Kind, key: str, default: str) -> str:
+    """The prompt text for `key`: the Kind's override file, or the constant `default`.
+
+    An override replaces the Ticket-specific body, so `_CHECKOUT` goes in front of a
+    build or factory-root override. The constants themselves are never reassigned.
+    """
+    text = k.prompt_text(key)
+    if text is None:
+        return default
+    return text if key == "bootstrap" else _CHECKOUT + text
+
+
 def build_prompt(
     out: Path, ticket_path: str | None = None, review_path: str | None = None
 ) -> str:
@@ -384,14 +395,21 @@ def build_prompt(
         ticket_path = str((out / "ticket.md").resolve())
     if review_path is None:
         review_path = str((out / "review.md").resolve())
+    k = kind.get()
     if ctx.get("project"):
-        project = f"{PROJECTS_DIR}/{ctx['project']}"
+        project = f"{k.projects_dir}/{ctx['project']}"
         check = f"{project}/check"
-        prompt = _BUILD.format(ticket=ticket_path, project=project, check=check)
+        prompt = _body(k, "build", _BUILD).format(
+            ticket=ticket_path, project=project, check=check
+        )
         if ctx.get("bootstrap"):
-            prompt += _BOOTSTRAP.format(project=project, check=check)
+            prompt += _body(k, "bootstrap", _BOOTSTRAP).format(
+                project=project, check=check
+            )
     else:
-        prompt = _FACTORY_ROOT.format(ticket=ticket_path)
+        prompt = _body(k, "factory_root", _FACTORY_ROOT).format(
+            ticket=ticket_path, check=k.check_root
+        )
     if (out / "spec.md").is_file():
         prompt += _SPEC.format(spec=str(Path(ticket_path).with_name("spec.md")))
     if (out / "review.md").is_file():
@@ -711,8 +729,8 @@ def build(args, run_agent=claude.run) -> int:
             )
 
 
-CHECK_TIMEOUT_SECONDS = 600  # the same limit as CI (.github/workflows/ci.yml)
 CHECK_TAIL_LINES = 200
+
 CHECK_RESULT_FILE = "check.json"
 CHECK_OUTPUT_FILE = "check-output.txt"
 CHECK_MISSING_FILE = "check-missing.md"
@@ -758,14 +776,16 @@ def verify(args) -> int:
     out = Path(args.out)
     ctx = _load(out)
     name = ctx.get("project") or ""
+    k = kind.get()
     if name:
         if _SLUG.fullmatch(name) is None:
             raise RuntimeError(
                 f"`{name}` is not a safe project name, so nothing is published"
             )
-        rel = f"{PROJECTS_DIR}/{name}/check"
+        rel = f"{k.projects_dir}/{name}/check"
     else:
-        rel = "check"
+        rel = k.lab_check
+    timeout = k.check_timeout_seconds
     script = Path(args.work) / rel
     if not (script.is_file() and os.access(script, os.X_OK)):
         if ctx.get("bootstrap"):
@@ -790,12 +810,12 @@ def verify(args) -> int:
             stderr=subprocess.STDOUT,
             text=True,
             errors="replace",
-            timeout=CHECK_TIMEOUT_SECONDS,
+            timeout=timeout,
         )
         code: int | str = r.returncode
         text = r.stdout or ""
     except subprocess.TimeoutExpired as e:
-        code = f"timeout after {CHECK_TIMEOUT_SECONDS}s"
+        code = f"timeout after {timeout}s"
         raw = e.stdout or ""
         text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
     tail = "\n".join(text.splitlines()[-CHECK_TAIL_LINES:])
@@ -1118,7 +1138,7 @@ def publish(args, gh: GitHub | None = None) -> int:
     summary = _summary_text(out)
     body = write_comment(out, "pr-body.md", pr_body(ctx, summary, block))
     url = gh.create_draft_pr(
-        ctx["repo"], BASE_BRANCH, ctx["branch"], ctx["title"], body
+        ctx["repo"], kind.get().base_branch, ctx["branch"], ctx["title"], body
     )
     gh.comment(
         ctx["repo"],

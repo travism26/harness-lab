@@ -383,10 +383,51 @@ The harness itself never uses the subscription token
 ([ADR 0002](../../projects/harness/docs/adr/0002-openrouter-only-provider-and-sole-credential.md)). This rule covers only the
 factory's Claude Code.
 
+## Kind
+
+`factory/kind.json` holds the values that change when the factory runs on another repository
+or for another job. On this repository it holds:
+
+- `name`, `base_branch` (`main`) and `projects_dir` (`projects`).
+- `edit_list`: `root_dirs`, `root_files` and `bootstrap_files`, the list in
+  [Outside the allowed list](#outside-the-allowed-list). `factory/scope.py` reads it.
+- `check`: `root`, the Lab check command (`./check`), and `timeout_seconds` (600, the same timeout
+  as CI). A Project's check stays `<projects_dir>/<name>/check`.
+- `prompts`: empty here.
+
+`factory/kind.py` reads the file from its own folder, which is the factory checkout on the
+default branch and never the work checkout or a pull request head
+([ADR 0007](../adr/0007-factory-scripts-from-the-default-branch-agents-without-github-token.md)). It loads
+on first use, not at import, and refuses with a `KindError` that names the key when:
+
+- a required key is missing, a key at any level is not one it knows, or a value has the wrong
+  type;
+- an edit-list entry is absolute, contains `..`, or is `.github` or under it;
+- `projects_dir` is not a safe slug;
+- `check.timeout_seconds` is not an integer from 1 to 3600;
+- a `prompts` key is not one it knows, or a prompt file does not exist.
+
+`prompts` may set `build`, `factory_root`, `bootstrap` and `review`, each a path relative to
+`factory/`. For `build` and `factory_root`, the file's text replaces the Ticket-specific body of
+that prompt, and `_CHECKOUT` is still put in front. For `bootstrap`, it replaces `_BOOTSTRAP`.
+`_SPEC`, `_REWORK` and `_DOOR` are still added as before. For `review`, the text replaces the
+reviewer's instructions, and the response contract (`## Door` and the JSON shape) always comes
+from code, so the parser in `factory/review_pr.py` never meets a shape it does not know. An
+override is filled in like the prompt it replaces, with the same placeholders. It is applied
+when the prompt is built. The constants in `factory/ticket.py` and `factory/review_pr.py` are
+never reassigned, because the Spec scan reads them by name.
+
+These stay in code, and a Kind cannot set them, so no Kind can loosen a Brake: the rework cap
+(`MAX_REWORK`), draft-only PRs, the daily and dollar caps, the agent's denied tools, the
+reviewer's read-only tools, label names, and the switch rule. The loader refuses any key it does
+not know, which is how a file that adds `max_rework` is stopped.
+
 ## Pieces
 
 | Piece | File |
 |---|---|
+| Kind file | `factory/kind.json`. See [Kind](#kind) |
+| Kind loader | `factory/kind.py` (`load`, `get`, `KindError`) |
 | Label set and sync | `factory/labels.json`, `factory/sync_labels.py` |
 | Preflight: configuration, daily cap, App token | `.github/actions/factory-preflight/action.yml` |
 | Build a Ticket | `.github/workflows/implement.yml`, `factory/ticket.py` (`claim`, `build`, `verify`, `publish`, `release`) |
