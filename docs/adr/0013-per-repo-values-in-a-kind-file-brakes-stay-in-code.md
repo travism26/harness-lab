@@ -8,5 +8,5 @@ The prompt constants keep their names and stay string literals, or sums of liter
 
 Considered and rejected:
 
-- **Making every limit configurable.** That would let a copy of the factory remove its own brakes in one line.
+- **Making every cap configurable.** That would let a copy of the factory remove its own Brakes in one line.
 - **Moving the prompts into files.** That would make them easier to edit per Kind, but it would break the scan, and the safety text would leave the code that enforces it.

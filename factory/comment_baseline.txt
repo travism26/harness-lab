@@ -18,7 +18,7 @@ factory/review_status.py 1
 factory/run_record.py 1
 factory/run_record_review.py 2
 factory/sync_labels.py 3
-factory/ticket.py 32
+factory/ticket.py 31
 projects/harness/src/harness_lab/loop.py 2
 projects/harness/src/harness_lab/standin.py 1
 projects/harness/src/harness_lab/tools.py 3

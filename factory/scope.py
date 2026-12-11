@@ -15,6 +15,7 @@ that list. It decides when a Ticket needs something outside it.
 
 import re
 from collections.abc import Iterable
+from functools import cache
 
 from factory import kind
 from factory.github import neutralize, neutralize_comments
@@ -22,6 +23,7 @@ from factory.github import neutralize, neutralize_comments
 _SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
+@cache
 def _top(projects_dir: str) -> re.Pattern:
     return re.compile(
         rf"^(?:factory|tests|docs|{re.escape(projects_dir)}|experiments|\.claude|\.github)"
@@ -133,6 +135,7 @@ def run_local_comment(
     paths: Iterable[str],
 ) -> str:
     """The one Ticket comment: why the factory stopped, then a prompt to paste into Claude Code."""
+    k = kind.get()
     shown = ", ".join(f"`{_show(path)}`" for path in paths)
     url = issue_url(repo, number)
     if parent is None:
@@ -140,10 +143,10 @@ def run_local_comment(
     else:
         parent_line = f"Parent spec: #{parent} ({issue_url(repo, parent)})."
     prompt = (
-        f'Check out {kind.get().base_branch}. Implement issue #{number} ({url}), "{_title(title)}", '
+        f'Check out {k.base_branch}. Implement issue #{number} ({url}), "{_title(title)}", '
         f"per its acceptance criteria. {parent_line} "
         f"Paths outside the allowed list: {shown}. "
-        f"Run {kind.get().check_root} until it passes. "
+        f"Run {k.check_root} until it passes. "
         f"Open a pull request with `Closes #{number}`."
     )
     return (

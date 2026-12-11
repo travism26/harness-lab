@@ -391,7 +391,7 @@ or for another job. On this repository it holds:
 - `name`, `base_branch` (`main`) and `projects_dir` (`projects`).
 - `edit_list`: `root_dirs`, `root_files` and `bootstrap_files`, the list in
   [Outside the allowed list](#outside-the-allowed-list). `factory/scope.py` reads it.
-- `check`: `root`, the Lab check command (`./check`), and `timeout_seconds` (600, the same limit
+- `check`: `root`, the Lab check command (`./check`), and `timeout_seconds` (600, the same timeout
   as CI). A Project's check stays `<projects_dir>/<name>/check`.
 - `prompts`: empty here.
 

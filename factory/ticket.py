@@ -368,13 +368,13 @@ def split_door(text: str) -> tuple[str, dict]:
     return head.rstrip(), {"door": match.group(1), "reason": reason}
 
 
-def _body(key: str, default: str) -> str:
+def _body(k: kind.Kind, key: str, default: str) -> str:
     """The prompt text for `key`: the Kind's override file, or the constant `default`.
 
     An override replaces the Ticket-specific body, so `_CHECKOUT` goes in front of a
     build or factory-root override. The constants themselves are never reassigned.
     """
-    text = kind.get().prompt_text(key)
+    text = k.prompt_text(key)
     if text is None:
         return default
     return text if key == "bootstrap" else _CHECKOUT + text
@@ -399,15 +399,15 @@ def build_prompt(
     if ctx.get("project"):
         project = f"{k.projects_dir}/{ctx['project']}"
         check = f"{project}/check"
-        prompt = _body("build", _BUILD).format(
+        prompt = _body(k, "build", _BUILD).format(
             ticket=ticket_path, project=project, check=check
         )
         if ctx.get("bootstrap"):
-            prompt += _body("bootstrap", _BOOTSTRAP).format(
+            prompt += _body(k, "bootstrap", _BOOTSTRAP).format(
                 project=project, check=check
             )
     else:
-        prompt = _body("factory_root", _FACTORY_ROOT).format(
+        prompt = _body(k, "factory_root", _FACTORY_ROOT).format(
             ticket=ticket_path, check=k.check_root
         )
     if (out / "spec.md").is_file():
@@ -731,8 +731,6 @@ def build(args, run_agent=claude.run) -> int:
 
 CHECK_TAIL_LINES = 200
 
-
-# the same limit as CI (.github/workflows/ci.yml)
 CHECK_RESULT_FILE = "check.json"
 CHECK_OUTPUT_FILE = "check-output.txt"
 CHECK_MISSING_FILE = "check-missing.md"

@@ -187,7 +187,6 @@ factory/ticket.py	Decision Record	keep	Appended only when the check is not on th
 factory/ticket.py	Decision Record	keep	above still tells an existing Project to run its check; this one overrides that
 factory/ticket.py	Decision Record	keep	for the Ticket that creates the check.
 factory/ticket.py	Tautology	delete later	---- steps -----------------------------------------------------------------
-factory/ticket.py	Decision Record	keep	the same limit as CI (.github/workflows/ci.yml)
 factory/ticket.py	Decision Record	keep	Same credentials the agent step drops (factory/claude.py). The script was
 factory/ticket.py	Decision Record	keep	just written or edited by the agent.
 factory/ticket.py	Decision Record	keep	A deleted or de-executabled check shows in git status: it counts as touched.
