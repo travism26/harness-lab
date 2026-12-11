@@ -7,6 +7,7 @@ import pytest
 
 from factory import scope, ticket
 from factory.claude import Result
+from factory.github import GitHubError
 from factory.review_pr import LEGACY_STOPPED_LABEL, MARKER
 
 REPO = "travism26/harness-lab"
@@ -84,6 +85,25 @@ def _args(tmp_path, **kw):
     return argparse.Namespace(**base)
 
 
+class _ParentGitHub(FakeGitHub):
+    """A Ticket whose GitHub parent is #287, the shape of issue #288."""
+
+    def __init__(self, issue, spec=None, fail=False):
+        super().__init__(issue=issue)
+        self._spec = spec or {"title": "Spec", "body": "The exact line.\n"}
+        self.fail = fail
+
+    def _parent_number(self, repo, number):
+        return 287
+
+    def issue(self, repo, number):
+        if number == 287:
+            if self.fail:
+                raise GitHubError("gh issue view failed: no token")
+            return self._spec
+        return self._issue
+
+
 def test_claim_labels_the_ticket_and_writes_it(tmp_path):
     _root(tmp_path)
     gh = FakeGitHub(issue=_issue())
@@ -155,6 +175,7 @@ def _assert_factory_root_prompt(prompt):
     assert "Build inside" not in prompt and "projects/harness/check" not in prompt
     assert "The Ticket is for the Project" not in prompt
     assert "not on the base branch yet" not in prompt
+    assert "spec.md" not in prompt
 
 
 def test_claim_factory_root_ticket_with_no_project_label(tmp_path, capsys):
@@ -1119,6 +1140,63 @@ def test_claim_stops_before_the_agent_when_the_body_names_an_outside_path(tmp_pa
         paths=[".claude/settings.json", "pyproject.toml"],
     )
     assert "Retry:" not in gh.posted[0][1]
+
+
+def test_claim_writes_the_parent_spec_beside_the_ticket(tmp_path):
+    issue = _issue(labels=("factory:start",))
+    issue["body"] = (
+        "Parent spec: #287.\n\nThe section is described in the parent spec.\n"
+    )
+    spec = {"title": "Unusual cost", "body": "Left out of the cost baseline.\n"}
+    gh = _ParentGitHub(issue, spec)
+    assert ticket.claim(_args(tmp_path), gh) == 0
+    text = (tmp_path / "out" / "spec.md").read_text()
+    assert text == "# Unusual cost\n\nLeft out of the cost baseline.\n"
+    prompt = ticket.build_prompt(tmp_path / "out", ".factory/ticket.md")
+    assert "`.factory/spec.md`" in prompt
+    assert "no GitHub token" in prompt
+    work = tmp_path / "work"
+    work.mkdir()
+    ticket.stage_ticket(tmp_path / "out", work)
+    assert (work / ".factory" / "spec.md").read_text() == text
+
+
+def test_claim_reads_a_parent_spec_named_only_in_the_body(tmp_path):
+    issue = _issue(labels=("factory:start",))
+    issue["body"] = "Parent spec: #287.\n"
+    gh = FakeGitHub(issue=issue)
+    gh.issue = lambda repo, number: (
+        {"title": "From the body", "body": "Follow this.\n"} if number == 287 else issue
+    )
+    assert ticket.claim(_args(tmp_path), gh) == 0
+    assert (tmp_path / "out" / "spec.md").read_text().startswith("# From the body\n")
+
+
+def test_claim_refuses_when_the_parent_spec_cannot_be_read(tmp_path):
+    issue = _issue(labels=("factory:start",))
+    issue["body"] = (
+        "Parent spec: #287.\n\nThe section is described in the parent spec.\n"
+    )
+    gh = _ParentGitHub(issue, fail=True)
+    with pytest.raises(ticket.Refused, match="could not read the parent Spec #287"):
+        ticket.claim(_args(tmp_path), gh)
+    assert gh.removed == ["factory:start"]
+    assert "factory:in-progress" not in gh.added
+    assert not (tmp_path / "out" / "context.json").exists()
+    assert "could not read the parent Spec #287" in gh.posted[0][1]
+    assert "no token" in gh.posted[0][1]
+
+
+def test_revise_refuses_when_the_parent_spec_cannot_be_read(tmp_path):
+    issue = _issue(labels=("factory:start",))
+    issue["body"] = "Parent spec: #287.\n"
+    gh = _ParentGitHub(issue, fail=True)
+    gh._pr = _pr()
+    gh._comments = [{"body": f"{MARKER}\nfix it"}]
+    with pytest.raises(RuntimeError, match="could not read the parent Spec #287"):
+        ticket.revise(_args(tmp_path), gh)
+    assert "could not read the parent Spec #287" in gh.posted[0][1]
+    assert not (tmp_path / "out" / "context.json").exists()
 
 
 def test_claim_starts_when_the_body_stays_inside_the_edit_list(tmp_path):

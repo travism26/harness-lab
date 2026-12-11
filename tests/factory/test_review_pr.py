@@ -1,4 +1,6 @@
 import json
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +20,7 @@ from factory.review_pr import (
     parse_gate,
     review_gate,
 )
+from factory.ticket import Refused
 
 
 @pytest.mark.parametrize(
@@ -185,6 +188,76 @@ def _args(tmp_path, **kw):
     }
     base.update(kw)
     return argparse.Namespace(**base)
+
+
+def _commits(repo: Path) -> tuple[str, str]:
+    subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+    (repo / "f").write_text("a\n")
+    subprocess.run(["git", "-C", str(repo), "add", "f"], check=True)
+    commit = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run([*commit, "commit", "-q", "-m", "base"], check=True)
+    base = subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True
+    ).strip()
+    (repo / "f").write_text("b\n")
+    subprocess.run(["git", "-C", str(repo), "add", "f"], check=True)
+    subprocess.run([*commit, "commit", "-q", "-m", "head"], check=True)
+    head = subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True
+    ).strip()
+    return base, head
+
+
+def test_prepare_writes_the_parent_spec_the_reviewer_can_read(tmp_path):
+    code = tmp_path / "code"
+    code.mkdir()
+    base, head = _commits(code)
+    issue = {
+        "title": "List the runs",
+        "body": "Parent spec: #287.\n\nDescribed in the parent spec.\n",
+        "author": {"login": "travism26"},
+    }
+    spec = {"title": "The spec", "body": "Left out of the cost baseline.\n"}
+
+    class GH(FakeGitHub):
+        def _parent_number(self, repo, number):
+            return 287
+
+        def issue(self, repo, number):
+            return spec if number == 287 else issue
+
+    gh = GH(_pr(), issue=issue)
+    out = tmp_path / "out"
+    review_pr.prepare(
+        _args(tmp_path, out=str(out), code_dir=str(code), base_sha=base, head_sha=head),
+        gh,
+    )
+    assert (
+        out / "spec.md"
+    ).read_text() == "# The spec\n\nLeft out of the cost baseline.\n"
+    prompt = review_pr.build_prompt(json.loads((out / "context.json").read_text()), out)
+    assert f"`{out / 'spec.md'}`" in prompt
+    assert "sentence of the Spec is a sentence of the requirement" in prompt
+
+
+def test_prepare_refuses_when_the_parent_spec_cannot_be_read(tmp_path):
+    issue = {
+        "title": "List the runs",
+        "body": "Parent spec: #287.\n",
+        "author": {"login": "travism26"},
+    }
+
+    class GH(FakeGitHub):
+        def _parent_number(self, repo, number):
+            return 287
+
+        def issue(self, repo, number):
+            if number == 287:
+                raise GitHubError("gh issue view failed: no token")
+            return issue
+
+    with pytest.raises(Refused, match="could not read the parent Spec #287"):
+        review_pr.prepare(_args(tmp_path), GH(_pr(), issue=issue))
 
 
 def test_prepare_refuses_the_subscription_for_someone_elses_ticket(tmp_path):

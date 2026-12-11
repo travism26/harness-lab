@@ -659,6 +659,14 @@ def build_prompt(ctx: dict, out: Path) -> str:
     ci_path = out / "ci.md"
     if ci_path.exists():
         prompt += _CI_NOTE.format(ci_path=ci_path)
+    spec_path = out / "spec.md"
+    if spec_path.is_file():
+        prompt += (
+            "\n\nThe parent Spec is in "
+            f"`{spec_path}` (title and body). A sentence of the Spec is a sentence "
+            "of the requirement, the same as a sentence of the Ticket. The Spec was "
+            "read before this step. This step has no GitHub token and no shell."
+        )
     return prompt
 
 
@@ -674,20 +682,28 @@ def prepare(args, gh: GitHub | None = None) -> int:
     body = pr.get("body") or ""
     ticket_number = linked_ticket(body, args.repo)
     authors = [author(pr)]
+    issue = None
     if ticket_number is None:
-        (out / "ticket.md").write_text(
-            f"# {pr.get('title', '')}\n\n{strip_pr_block(body)}\n"
-        )
+        ticket_text = f"# {pr.get('title', '')}\n\n{strip_pr_block(body)}\n"
     else:
         issue = gh.issue(args.repo, ticket_number)
         authors.append(author(issue))
-        (out / "ticket.md").write_text(
-            f"# {issue.get('title', '')}\n\n{issue.get('body') or ''}\n"
-        )
+        ticket_text = f"# {issue.get('title', '')}\n\n{issue.get('body') or ''}\n"
     owner = args.repo.split("/")[0]
     reason = refusal(args.login, authors, owner, args.app_slug)
     if reason:
         raise RuntimeError(f"switch rule: {reason}")
+    spec = None
+    if issue is not None and ticket_number is not None:
+        from factory.ticket import read_parent_spec, write_spec
+
+        spec = read_parent_spec(gh, args.repo, ticket_number, issue.get("body") or "")
+        write_spec(out, spec)
+    else:
+        stale = out / "spec.md"
+        if stale.is_file():
+            stale.unlink()
+    (out / "ticket.md").write_text(ticket_text)
 
     diff = subprocess.run(
         [

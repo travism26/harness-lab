@@ -13,8 +13,10 @@ GitHub token:
            registered safe name whose `check` is not on this checkout yet is a
            bootstrap: the agent creates it. A Ticket whose body names a path
            outside the edit list (factory/scope.py) is labelled
-           `factory:run-local` and does not start. Otherwise claim labels the
-           Ticket in-progress and writes it into --out.
+           `factory:run-local` and does not start. A Ticket with a parent Spec
+           is not started when that Spec cannot be read. Otherwise claim labels
+           the Ticket in-progress and writes the Ticket, and the Spec when it
+           has one, into --out.
   revise   (App token) the rework round's claim: reads the blocked PR, its
            Ticket and the factory review into --out. A CI failure is a review
            comment too, and every blocker for this head is included. A Ticket
@@ -22,7 +24,8 @@ GitHub token:
            on this checkout, which is the PR base.
   build    (Claude login, no GitHub token) runs the agent in --work, the
            checkout it may edit, capped at --max-budget-usd. The Ticket and,
-           on a rework round, the review are copied into that checkout first
+           on a rework round, the review, and the parent Spec when claim wrote
+           one, are copied into that checkout first
            (`.factory/`). The root `.gitignore` ignores that directory, and so
            does the work checkout's own git exclude, so a branch cut before the
            gitignore line still does not commit the copy. The prompt names that
@@ -61,6 +64,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 from factory import claude, scope, signals
 from factory.ci_projects import changed_projects
@@ -211,6 +215,7 @@ Changes outside this working directory are not published.
 _STAGED = Path(".factory")
 _STAGED_TICKET = f"{_STAGED.as_posix()}/ticket.md"
 _STAGED_REVIEW = f"{_STAGED.as_posix()}/review.md"
+_SPEC_NUMBER = re.compile(r"(?i)\b(?:parent\s+)?spec\s*:?\s*#(\d+)\b")
 
 _BUILD = (
     _CHECKOUT
@@ -231,6 +236,12 @@ contents of environment variables.
 When you are done, reply with a short summary of what you changed, for the \
 pull request description."""
 )
+
+_SPEC = """
+
+The parent Spec is in `{spec}`. The factory read it before this step, which has \
+no GitHub token. Read that file and follow it where it states the behaviour. \
+Do not try to read the Spec from GitHub."""
 
 # A Ticket with no `project:` label. The run is not a bootstrap, so verify runs
 # the Lab check, if there is one. The agent edits the factory itself.
@@ -330,6 +341,12 @@ def stage_ticket(out: Path, work: Path) -> None:
         shutil.copyfile(review, staged_review)
     elif staged_review.exists():
         staged_review.unlink()
+    spec = out / "spec.md"
+    staged_spec = dest / "spec.md"
+    if spec.is_file():
+        shutil.copyfile(spec, staged_spec)
+    elif staged_spec.exists():
+        staged_spec.unlink()
     _exclude_staged(work)
 
 
@@ -375,6 +392,8 @@ def build_prompt(
             prompt += _BOOTSTRAP.format(project=project, check=check)
     else:
         prompt = _FACTORY_ROOT.format(ticket=ticket_path)
+    if (out / "spec.md").is_file():
+        prompt += _SPEC.format(spec=str(Path(ticket_path).with_name("spec.md")))
     if (out / "review.md").is_file():
         prompt += _REWORK.format(review=review_path)
     return prompt + _DOOR
@@ -398,7 +417,8 @@ def _load(out: Path) -> dict:
 
 
 def _parent_number(gh: GitHub, repo: str, number: int, body: str) -> int | None:
-    """The parent Spec. The issue's parent when GitHub has one, else `Spec #N` in the body."""
+    """The parent Spec. The issue's parent when GitHub has one, else `Spec #N` or
+    `Parent spec: #N` in the body."""
     finder = getattr(gh, "_parent_number", None)
     found = None
     if finder is not None:
@@ -408,8 +428,57 @@ def _parent_number(gh: GitHub, repo: str, number: int, body: str) -> int | None:
             found = None
     if isinstance(found, int):
         return found
-    match = re.search(r"(?i)\bSpec #(\d+)\b", body or "")
+    match = _SPEC_NUMBER.search(body or "")
     return int(match.group(1)) if match else None
+
+
+def read_parent_spec(gh: GitHub, repo: str, number: int, body: str) -> dict | None:
+    """The parent Spec issue, or None when the Ticket names none.
+
+    The agent step has no GitHub token, so claim and review read the Spec here.
+    A known parent that cannot be read refuses the run.
+    """
+    parent = _parent_number(gh, repo, number, body)
+    if parent is None:
+        return None
+    try:
+        spec = gh.issue(repo, parent)
+    except GitHubError as e:
+        raise Refused(f"could not read the parent Spec #{parent}: {e}") from e
+    if not isinstance(spec, dict):
+        raise Refused(f"could not read the parent Spec #{parent}")
+    return spec
+
+
+def write_spec(out: Path, spec: dict | None) -> None:
+    """`spec.md` beside the Ticket, or remove a stale copy when there is no Spec."""
+    path = out / "spec.md"
+    if spec is None:
+        if path.is_file():
+            path.unlink()
+        return
+    title = spec.get("title") or ""
+    body = (spec.get("body") or "").strip("\n")
+    path.write_text(f"# {title}\n\n{body}\n")
+
+
+def _stop(
+    gh: GitHub,
+    repo: str,
+    number: int,
+    run_url: str,
+    out: Path,
+    issue: dict,
+    reason: str,
+) -> NoReturn:
+    body = (
+        f"The factory did not start this Ticket: {reason}.\n\n"
+        f"`{START_LABEL}` has been removed. [Run]({run_url})\n"
+    )
+    gh.comment(repo, number, write_comment(out, "refused.md", body))
+    if START_LABEL in label_names(issue):
+        gh.remove_labels(repo, number, (START_LABEL,))
+    raise Refused(reason)
 
 
 def _mark_run_local(gh: GitHub, repo: str, number: int, issue: dict) -> None:
@@ -482,14 +551,11 @@ def claim(args, gh: GitHub | None = None) -> int:
             "this Ticket needs edits outside the allowed list: " + ", ".join(outside)
         )
     if reason:
-        body = (
-            f"The factory did not start this Ticket: {reason}.\n\n"
-            f"`{START_LABEL}` has been removed. [Run]({args.run_url})\n"
-        )
-        gh.comment(args.repo, args.issue, write_comment(out, "refused.md", body))
-        if START_LABEL in label_names(issue):
-            gh.remove_labels(args.repo, args.issue, (START_LABEL,))
-        raise Refused(reason)
+        _stop(gh, args.repo, args.issue, args.run_url, out, issue, reason)
+    try:
+        spec = read_parent_spec(gh, args.repo, args.issue, issue.get("body") or "")
+    except Refused as e:
+        _stop(gh, args.repo, args.issue, args.run_url, out, issue, str(e))
 
     names = label_names(issue)
     removing = tuple(label for label in (START_LABEL, *FAILED_LABELS) if label in names)
@@ -503,6 +569,7 @@ def claim(args, gh: GitHub | None = None) -> int:
         write_comment(out, "started.md", started_comment(args.run_url, approval)),
     )
     _write_ticket(out, issue)
+    write_spec(out, spec)
     _save(
         out,
         {
@@ -581,7 +648,17 @@ def revise(args, gh: GitHub | None = None) -> int:
         raise RuntimeError(
             f"PR {args.repo}#{args.pr} has no factory review to work from"
         )
+    try:
+        spec = read_parent_spec(gh, args.repo, number, issue.get("body") or "")
+    except Refused as e:
+        body = (
+            f"The factory did not start a rework round for PR #{args.pr}: {e}. "
+            f"[Run]({args.run_url})\n"
+        )
+        gh.comment(args.repo, number, write_comment(out, "refused.md", body))
+        raise RuntimeError(f"Ticket #{number}: {e}") from e
     _write_ticket(out, issue)
+    write_spec(out, spec)
     (out / "review.md").write_text(review)
     _save(
         out,
