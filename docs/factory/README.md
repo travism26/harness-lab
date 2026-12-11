@@ -34,7 +34,12 @@ fails with a message naming what is missing. It never goes green without doing a
    checkout under `work/`. The factory's own scripts stay in the checkout at the workspace root,
    which is a second copy of the repository, and publish commits only `work/`. Before the agent
    starts, the Ticket is copied to `work/.factory/ticket.md` (a rework round also copies the
-   review to `work/.factory/review.md`) and the prompt names those paths. `/.factory/` is in the
+   review to `work/.factory/review.md`). When the Ticket has a parent Spec, claim reads
+   that Spec while it still holds the App token and copies it to `work/.factory/spec.md`;
+   the prompt names that path, and the agent is not given a GitHub token to go and read
+   it. If the parent cannot be read, claim comments, removes `factory:start`, and does
+   not start the agent. Review's prepare writes the same `spec.md` beside the Ticket and
+   does not start the review when that read fails. The prompt names those paths. `/.factory/` is in the
    root `.gitignore`, and the factory writes the same line into the work checkout's
    `.git/info/exclude`, so a branch cut before the gitignore line still does not commit the copy.
    An absolute path under `run-out/` points at the factory's own checkout, and an agent that follows
