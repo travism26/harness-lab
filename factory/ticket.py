@@ -462,14 +462,22 @@ def write_spec(out: Path, spec: dict | None) -> None:
     path.write_text(f"# {title}\n\n{body}\n")
 
 
-def _stop(gh: GitHub, args, out: Path, issue: dict, reason: str) -> NoReturn:
+def _stop(
+    gh: GitHub,
+    repo: str,
+    number: int,
+    run_url: str,
+    out: Path,
+    issue: dict,
+    reason: str,
+) -> NoReturn:
     body = (
         f"The factory did not start this Ticket: {reason}.\n\n"
-        f"`{START_LABEL}` has been removed. [Run]({args.run_url})\n"
+        f"`{START_LABEL}` has been removed. [Run]({run_url})\n"
     )
-    gh.comment(args.repo, args.issue, write_comment(out, "refused.md", body))
+    gh.comment(repo, number, write_comment(out, "refused.md", body))
     if START_LABEL in label_names(issue):
-        gh.remove_labels(args.repo, args.issue, (START_LABEL,))
+        gh.remove_labels(repo, number, (START_LABEL,))
     raise Refused(reason)
 
 
@@ -543,11 +551,11 @@ def claim(args, gh: GitHub | None = None) -> int:
             "this Ticket needs edits outside the allowed list: " + ", ".join(outside)
         )
     if reason:
-        _stop(gh, args, out, issue, reason)
+        _stop(gh, args.repo, args.issue, args.run_url, out, issue, reason)
     try:
         spec = read_parent_spec(gh, args.repo, args.issue, issue.get("body") or "")
     except Refused as e:
-        _stop(gh, args, out, issue, str(e))
+        _stop(gh, args.repo, args.issue, args.run_url, out, issue, str(e))
 
     names = label_names(issue)
     removing = tuple(label for label in (START_LABEL, *FAILED_LABELS) if label in names)
