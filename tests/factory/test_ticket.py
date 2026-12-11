@@ -738,6 +738,24 @@ def test_the_new_check_does_not_see_factory_secrets(tmp_path, monkeypatch):
         assert secret not in seen
 
 
+def test_the_check_does_not_inherit_a_foreign_virtual_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIRTUAL_ENV", "/tmp/foreign/.venv")
+    script = (
+        "#!/bin/sh\n"
+        'if [ -n "${VIRTUAL_ENV:-}" ]; then\n'
+        '  echo "warning: VIRTUAL_ENV=$VIRTUAL_ENV does not match the project environment path"\n'
+        "  exit 1\n"
+        "fi\n"
+        "exit 0\n"
+    )
+    out, work = _wrote(tmp_path, script)
+    assert ticket.verify(_args(tmp_path, out=str(out), work=str(work))) == 0
+    assert _check_json(out)["result"] == "pass"
+    text = (out / "check-output.txt").read_text()
+    assert "does not match the project environment path" not in text
+    assert "/tmp/foreign/.venv" not in text
+
+
 def test_workflows_run_the_new_check_before_publish_without_secrets():
     root = Path(__file__).resolve().parents[2]
     for name in ("implement.yml", "rework.yml"):

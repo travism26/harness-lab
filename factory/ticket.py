@@ -724,7 +724,9 @@ def _check_env() -> dict:
     return {
         k: v
         for k, v in os.environ.items()
-        if k not in claude._DROPPED and not k.startswith("ANTHROPIC_")
+        if k not in claude._DROPPED
+        and k != "VIRTUAL_ENV"
+        and not k.startswith("ANTHROPIC_")
     }
 
 
