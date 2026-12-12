@@ -538,6 +538,18 @@ After the table the report prints an Unusual cost section, from the merged Run r
 
 `--fixtures DIR` reads a directory of `ticket-<N>/` (`issue-comments.json`, `pr-comments.json`, `issue-timeline.json`, `pr-timeline.json`, `pr.json`, `pr-commits.json`, `ci-runs.json`) and a top-level `main-subjects.json` instead of GitHub, and `--backfill FILE` reads a backfill file. A fixtures directory holding a token-shaped string is refused. `tests/factory/fixtures/metrics/` holds fixtures cut down from real API JSON (prose replaced by placeholders, markers built by `factory/record.py`) and the golden table `tests/factory/fixtures/metrics/golden.md`. `ticket-9001`, `ticket-9003`, `ticket-9005` and `ticket-9007` are synthetic (see `tests/factory/fixtures/metrics/SYNTHETIC.md`).
 
+### Impact backtest
+
+`uv run python -m factory.impact_backtest --repo travism26/harness-lab` prints a markdown table of the repository's merged pull requests, oldest merge first (then by number), then a summary. Each row has the number, the merge time, the Impact level and one outcome label. The level is what `classify` returns for the pull request's changed paths (a rename's old path included) under `factory/impact_paths.json`. An open pull request, a draft, or a closed one that was not merged is never a row. The command only prints: it posts nothing and calls no model. `uv run python -m factory.impact_backtest --fixtures DIR` reads `prs.json` and `main-subjects.json` from a directory instead of GitHub and runs no `gh`; `--repo` and `--fixtures` are exclusive and one is required. A fixture holding a token-shaped string, a missing one or an unreadable one exits 1 with no report. `tests/factory/fixtures/impact-backtest/` holds synthetic fixtures and golden files.
+
+| Label | Definition |
+|---|---|
+| reverted | A commit subject on `main` starts with `Revert` (case-sensitive) and contains `#N` with no digit after N, the metrics report's Post-merge reverts test. No day limit. Wins over followup_fix. |
+| followup_fix | Another pull request, open (drafts included) or merged, was created strictly after the merge and at or before 14 days after it, shares at least one changed path, and has fix, fixes, fixed or fixing as a whole word in its title (case-insensitive) or `#N` (no digit after N) in its title or body. The clock is the follow-up's creation time. A closed pull request that was not merged does not count. A shared path alone does not count. |
+| none | Neither of the above, including a recent merge with nothing after it. |
+
+Bad outcomes are the rows labelled reverted or followup_fix. The summary's first line is `Bad outcomes: N.` With 5 or more, the next line is `Of those: high A/N (P%), medium B/N (Q%), low C/N (R%).`, with every level and the percent from `round(100 * count / N)`. With fewer than 5 it is `Sample too small (minimum 5).` and no share is printed. The 14 days and the minimum of 5 are constants in `factory/impact_backtest.py`, not flags.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every PR and on every push to `main`, with no secrets and

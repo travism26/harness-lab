@@ -1,0 +1,167 @@
+[
+  {
+    "number": 9101,
+    "title": "Runner",
+    "body": "Runner only.",
+    "state": "merged",
+    "created_at": "2025-12-31T23:00:00Z",
+    "merged_at": "2026-01-01T00:00:00Z",
+    "files": [
+      "factory/claude.py"
+    ]
+  },
+  {
+    "number": 9102,
+    "title": "Adjust runner",
+    "body": "Runner only.",
+    "state": "merged",
+    "created_at": "2026-01-01T00:00:00Z",
+    "merged_at": "2026-01-02T00:00:00Z",
+    "files": [
+      "factory/claude.py"
+    ]
+  },
+  {
+    "number": 9103,
+    "title": "Prompt",
+    "body": "Wording only.",
+    "state": "merged",
+    "created_at": "2026-01-02T00:00:00Z",
+    "merged_at": "2026-01-03T00:00:00Z",
+    "files": [
+      "factory/ticket.py"
+    ]
+  },
+  {
+    "number": 9104,
+    "title": "Prompt again",
+    "body": "Wording only.",
+    "state": "merged",
+    "created_at": "2026-01-03T00:00:00Z",
+    "merged_at": "2026-01-04T00:00:00Z",
+    "files": [
+      "factory/ticket.py"
+    ]
+  },
+  {
+    "number": 9109,
+    "title": "Fix the prompt",
+    "body": "Wording only.",
+    "state": "merged",
+    "created_at": "2026-01-04T01:00:00Z",
+    "merged_at": "2026-01-04T12:00:00Z",
+    "files": [
+      "factory/ticket.py"
+    ]
+  },
+  {
+    "number": 9105,
+    "title": "Doc",
+    "body": "Docs only.",
+    "state": "merged",
+    "created_at": "2026-01-04T00:00:00Z",
+    "merged_at": "2026-01-05T00:00:00Z",
+    "files": [
+      "docs/agents/domain.md"
+    ]
+  },
+  {
+    "number": 9106,
+    "title": "Doc again",
+    "body": "Docs only.",
+    "state": "merged",
+    "created_at": "2026-01-05T00:00:00Z",
+    "merged_at": "2026-01-06T00:00:00Z",
+    "files": [
+      "docs/agents/domain.md"
+    ]
+  },
+  {
+    "number": 9107,
+    "title": "Runner again",
+    "body": "Runner only.",
+    "state": "merged",
+    "created_at": "2026-01-01T00:00:00Z",
+    "merged_at": "2026-01-07T00:00:00Z",
+    "files": [
+      "factory/claude.py"
+    ]
+  },
+  {
+    "number": 9108,
+    "title": "Doc notes",
+    "body": "Docs only.",
+    "state": "merged",
+    "created_at": "2026-01-05T00:00:00Z",
+    "merged_at": "2026-01-08T00:00:00Z",
+    "files": [
+      "docs/agents/domain.md"
+    ]
+  },
+  {
+    "number": 9202,
+    "title": "Adjust the runner",
+    "body": "See #9102",
+    "state": "open",
+    "created_at": "2026-01-03T00:00:00Z",
+    "merged_at": null,
+    "files": [
+      "factory/claude.py"
+    ]
+  },
+  {
+    "number": 9205,
+    "title": "Fix the doc",
+    "body": "Docs only.",
+    "state": "open",
+    "created_at": "2026-01-06T00:00:00Z",
+    "merged_at": null,
+    "files": [
+      "docs/agents/domain.md"
+    ]
+  },
+  {
+    "number": 9206,
+    "title": "Note",
+    "body": "See #9106",
+    "state": "open",
+    "created_at": "2026-01-20T00:00:00Z",
+    "merged_at": null,
+    "files": [
+      "docs/agents/domain.md"
+    ]
+  },
+  {
+    "number": 9207,
+    "title": "Note",
+    "body": "See #9107",
+    "state": "closed",
+    "created_at": "2026-01-08T00:00:00Z",
+    "merged_at": null,
+    "files": [
+      "factory/claude.py"
+    ]
+  },
+  {
+    "number": 9217,
+    "title": "Fix the runner",
+    "body": "See #9107",
+    "state": "open",
+    "created_at": "2026-01-21T00:00:01Z",
+    "merged_at": null,
+    "files": [
+      "factory/claude.py"
+    ]
+  },
+  {
+    "number": 9208,
+    "title": "Tidy notes",
+    "body": "Cleanup.",
+    "state": "open",
+    "created_at": "2026-01-09T00:00:00Z",
+    "merged_at": null,
+    "files": [
+      "docs/agents/domain.md"
+    ]
+  }
+]
