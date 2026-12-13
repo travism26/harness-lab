@@ -14,9 +14,9 @@ Terms are in the [glossary](GLOSSARY.md). Every page the guide cites is in [sour
 
 None of these files exists yet. They will be in `projects/determinism-layers/`, and you read them in this order:
 
-1. `layers/01-codebase-shape.md`
-2. `layers/02-static-analysis.md`
-3. `layers/03-testing.md`
+1. [`layers/01-codebase-shape.md`](layers/01-codebase-shape.md)
+2. [`layers/02-static-analysis.md`](layers/02-static-analysis.md)
+3. [`layers/03-testing.md`](layers/03-testing.md)
 4. `layers/04-formal-methods.md`
 5. `layers/05-runtime.md`
 6. `layers/06-feedback-loop.md`
