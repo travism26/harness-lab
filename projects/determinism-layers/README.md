@@ -17,10 +17,10 @@ None of these files exists yet. They will be in `projects/determinism-layers/`, 
 1. [`layers/01-codebase-shape.md`](layers/01-codebase-shape.md)
 2. [`layers/02-static-analysis.md`](layers/02-static-analysis.md)
 3. [`layers/03-testing.md`](layers/03-testing.md)
-4. `layers/04-formal-methods.md`
-5. `layers/05-runtime.md`
-6. `layers/06-feedback-loop.md`
-7. `layers/07-agent-judgment.md`
+4. [`layers/04-formal-methods.md`](layers/04-formal-methods.md)
+5. [`layers/05-runtime.md`](layers/05-runtime.md)
+6. [`layers/06-feedback-loop.md`](layers/06-feedback-loop.md)
+7. [`layers/07-agent-judgment.md`](layers/07-agent-judgment.md)
 8. `checklist.md`, the ranked steps for an existing codebase
 
 ## Tags
