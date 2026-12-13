@@ -65,9 +65,6 @@ def _pr(item: dict, state: str, paths: list[str]) -> PullRequest:
     )
 
 
-# ---- reading ---------------------------------------------------------------------
-
-
 def read_fixtures(directory: Path) -> tuple[list[PullRequest], list[str]]:
     if not directory.is_dir():
         raise BacktestError(f"{directory} is not a directory")
@@ -152,9 +149,6 @@ def read_live(repo: str) -> tuple[list[PullRequest], list[str]]:
     return prs, gh.main_subjects(repo)
 
 
-# ---- labelling -------------------------------------------------------------------
-
-
 def _names(text: str, number: int) -> bool:
     return re.search(rf"#{number}(?!\d)", text) is not None
 
@@ -186,9 +180,6 @@ def label(row: PullRequest, prs: list[PullRequest], subjects: list[str]) -> str:
     if any(is_followup(row, other) for other in prs):
         return "followup_fix"
     return "none"
-
-
-# ---- the report ------------------------------------------------------------------
 
 
 def render(prs: list[PullRequest], subjects: list[str]) -> str:
