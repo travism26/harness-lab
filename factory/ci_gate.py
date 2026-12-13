@@ -63,6 +63,7 @@ from factory.review_pr import (
     review_passed,
     rework_round,
 )
+from factory.switch_rule import is_factory_app
 
 CI_WORKFLOW = "ci.yml"
 REVIEW_WORKFLOW = "review.yml"
@@ -198,7 +199,7 @@ def _ignore_reason(event: GateEvent) -> str | None:
         return "not a factory/issue-<N> branch"
     if event.pr_head_sha != event.head_sha:
         return "CI head is not the pull request's current head"
-    if event.pr_author != f"{event.app_slug}[bot]":
+    if not is_factory_app(event.pr_author, event.app_slug):
         return "pull request was not opened by the factory App"
     linked = linked_ticket(event.body, event.repo)
     if linked is None:

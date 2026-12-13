@@ -173,6 +173,12 @@ def test_an_owner_authored_pull_request_is_ignored():
     assert decide(event(pr_author="travism26")).action == "ignore"
 
 
+def test_the_gh_pr_view_app_login_is_the_factory():
+    decision = decide(event(pr_author="app/travism26-factory"), nonce="abc")
+    assert decision.action == "rework"
+    assert decision.add == ("factory:rework", "factory:rework-1")
+
+
 def test_a_pull_request_that_is_not_a_draft_is_not_reworked():
     assert decide(event(pr_draft=False)).action == "ignore"
 
@@ -628,6 +634,41 @@ def test_collect_writes_a_redacted_excerpt_for_the_failed_job(tmp_path, monkeypa
     assert "TestOnlyPostMessages" in saved["failed_jobs"][0]["excerpt"]
     assert TOKEN not in saved["failed_jobs"][0]["excerpt"]
     assert "ghp_" not in (tmp_path / "event.json").read_text()
+
+
+def test_apply_posts_rework_for_a_gh_app_author_payload(tmp_path):
+    """`gh pr view --json author` for an App is `{"is_bot": true, "login": "app/<slug>"}`."""
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "event.json").write_text(
+        json.dumps(
+            {
+                "conclusion": "failure",
+                "event": "pull_request",
+                "head_branch": "factory/issue-114",
+                "head_sha": SHA,
+                "head_repo": REPO,
+                "repo": REPO,
+                "run_id": RUN,
+                "run_url": "https://example.test/run",
+                "failed_jobs": [
+                    {
+                        "name": "check ai-gateway",
+                        "excerpt": "FAIL: TestOnlyPostMessages",
+                    }
+                ],
+            }
+        )
+    )
+    pr = _pr()
+    pr["author"] = {"is_bot": True, "login": "app/travism26-factory"}
+    gh = FakeGitHub(pr, comments=[_pass()])
+    import argparse
+
+    ns = argparse.Namespace(out=str(out), app_slug="travism26-factory")
+    assert ci_gate.apply(ns, gh) == 0
+    assert gh.added == ["factory:rework", "factory:rework-1"]
+    assert gh.posted and "TestOnlyPostMessages" in gh.posted[0][1]
 
 
 def test_apply_posts_the_finding_and_the_rework_labels(tmp_path):
