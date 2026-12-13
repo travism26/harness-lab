@@ -8,6 +8,7 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "determinism-layers",
     "harness-lab",
     "harness-lab-root",
     "manifest-audit",
@@ -87,6 +88,27 @@ wheels = [
 ]
 
 [[package]]
+name = "determinism-layers"
+version = "0.0.0"
+source = { editable = "projects/determinism-layers" }
+
+[package.dev-dependencies]
+dev = [
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "ruff" },
+]
+
+[[package]]
 name = "harness-lab"
 version = "0.0.0"
 source = { editable = "projects/harness" }
@@ -112,6 +134,7 @@ name = "harness-lab-root"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "determinism-layers" },
     { name = "harness-lab" },
     { name = "manifest-audit" },
 ]
@@ -125,6 +148,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "determinism-layers", editable = "projects/determinism-layers" },
     { name = "harness-lab", editable = "projects/harness" },
     { name = "manifest-audit", editable = "projects/manifest-audit" },
 ]
