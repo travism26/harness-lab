@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# The determinism-layers check: its tests, then ruff and mypy, then the guide
+# validator over this folder, in the workspace's locked environment (the same
+# uv.lock CI uses). Exits non-zero on failure.
+set -euo pipefail
+cd "$(dirname "$0")"
+uv run --locked --package determinism-layers pytest "$@"
+uv run --locked --package determinism-layers ruff check src tests
+uv run --locked --package determinism-layers ruff format --check src tests
+uv run --locked --package determinism-layers mypy src tests
+uv run --locked --package determinism-layers python -m determinism_layers .
