@@ -1,0 +1,189 @@
+[
+  {
+    "number": 531,
+    "title": "draft",
+    "body": "Closes #431",
+    "state": "open",
+    "created_at": "2026-11-18T12:10:00Z",
+    "merged_at": null,
+    "files": [
+      "factory/note-531.txt"
+    ]
+  },
+  {
+    "number": 532,
+    "title": "draft",
+    "body": "Closes #432",
+    "state": "open",
+    "created_at": "2026-11-18T12:10:00Z",
+    "merged_at": null,
+    "files": [
+      "factory/note-532.txt"
+    ]
+  },
+  {
+    "number": 501,
+    "title": "draft",
+    "body": "Closes #401",
+    "state": "merged",
+    "created_at": "2026-11-24T12:10:00Z",
+    "merged_at": "2026-11-25T12:10:00Z",
+    "files": [
+      "factory/note-501.txt"
+    ]
+  },
+  {
+    "number": 502,
+    "title": "draft",
+    "body": "Closes #402",
+    "state": "merged",
+    "created_at": "2026-11-24T12:10:00Z",
+    "merged_at": "2026-11-25T12:10:00Z",
+    "files": [
+      "factory/note-502.txt"
+    ]
+  },
+  {
+    "number": 503,
+    "title": "draft",
+    "body": "Closes #403",
+    "state": "merged",
+    "created_at": "2026-11-24T12:10:00Z",
+    "merged_at": "2026-11-25T12:10:00Z",
+    "files": [
+      "factory/note-503.txt"
+    ]
+  },
+  {
+    "number": 504,
+    "title": "draft",
+    "body": "Closes #404",
+    "state": "merged",
+    "created_at": "2026-11-24T12:10:00Z",
+    "merged_at": "2026-11-25T12:10:00Z",
+    "files": [
+      "factory/note-504.txt"
+    ]
+  },
+  {
+    "number": 511,
+    "title": "draft",
+    "body": "Closes #411",
+    "state": "merged",
+    "created_at": "2026-12-01T12:10:00Z",
+    "merged_at": "2026-12-02T12:10:00Z",
+    "files": [
+      "factory/metrics.py"
+    ]
+  },
+  {
+    "number": 512,
+    "title": "draft",
+    "body": "Closes #412",
+    "state": "merged",
+    "created_at": "2026-12-01T12:10:00Z",
+    "merged_at": "2026-12-02T12:10:00Z",
+    "files": [
+      "factory/note-512.txt"
+    ]
+  },
+  {
+    "number": 513,
+    "title": "draft",
+    "body": "Closes #413",
+    "state": "merged",
+    "created_at": "2026-12-01T12:10:00Z",
+    "merged_at": "2026-12-02T12:10:00Z",
+    "files": [
+      "factory/note-513.txt"
+    ]
+  },
+  {
+    "number": 514,
+    "title": "draft",
+    "body": "Closes #414",
+    "state": "merged",
+    "created_at": "2026-12-01T12:10:00Z",
+    "merged_at": "2026-12-02T12:10:00Z",
+    "files": [
+      "factory/note-514.txt"
+    ]
+  },
+  {
+    "number": 534,
+    "title": "draft",
+    "body": "Closes #434",
+    "state": "open",
+    "created_at": "2026-12-01T12:10:00Z",
+    "merged_at": null,
+    "files": [
+      "factory/note-534.txt"
+    ]
+  },
+  {
+    "number": 521,
+    "title": "draft",
+    "body": "Closes #421",
+    "state": "merged",
+    "created_at": "2026-12-08T12:11:00Z",
+    "merged_at": "2026-12-09T12:11:00Z",
+    "files": [
+      "factory/note-521.txt"
+    ]
+  },
+  {
+    "number": 522,
+    "title": "draft",
+    "body": "Closes #422",
+    "state": "merged",
+    "created_at": "2026-12-08T12:11:00Z",
+    "merged_at": "2026-12-09T12:11:00Z",
+    "files": [
+      "factory/note-522.txt"
+    ]
+  },
+  {
+    "number": 523,
+    "title": "draft",
+    "body": "Closes #423",
+    "state": "merged",
+    "created_at": "2026-12-08T12:11:00Z",
+    "merged_at": "2026-12-09T12:11:00Z",
+    "files": [
+      "factory/note-523.txt"
+    ]
+  },
+  {
+    "number": 524,
+    "title": "draft",
+    "body": "Closes #424",
+    "state": "merged",
+    "created_at": "2026-12-08T12:11:00Z",
+    "merged_at": "2026-12-09T12:11:00Z",
+    "files": [
+      "factory/note-524.txt"
+    ]
+  },
+  {
+    "number": 525,
+    "title": "draft",
+    "body": "Closes #425",
+    "state": "merged",
+    "created_at": "2026-12-08T12:11:00Z",
+    "merged_at": "2026-12-09T12:11:00Z",
+    "files": [
+      "factory/note-525.txt"
+    ]
+  },
+  {
+    "number": 900,
+    "title": "Fix TITLE_SHOULD_NOT_LEAK",
+    "body": "follow up",
+    "state": "open",
+    "created_at": "2026-12-04T12:00:00Z",
+    "merged_at": null,
+    "files": [
+      "factory/metrics.py"
+    ]
+  }
+]

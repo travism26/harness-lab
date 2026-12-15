@@ -1,0 +1,786 @@
+{
+  "as_of": "2026-12-10",
+  "failed_ci_runs_without_jobs": 0,
+  "iso_week": "2026-W50",
+  "limitations": [
+    "Queue wait has no sample for 1 draft (no factory:start on the timeline). Start to draft still uses the bot's removal of ready-for-agent, ready-for-factory or factory:start.",
+    "Revert subjects have no date, so a revert is counted even when its commit landed after --as-of. A follow-up pull request created after --as-of is left out.",
+    "Open or closed is the state at read time, except a close timestamp after --as-of still counts as open. A Ticket reopened after --as-of stays open in this report.",
+    "Rework rounds, stops, factory:failed and factory:run-local count labels the factory bot added, including legacy rework:N, factory-stopped, ready-for-human and factory-failed. Stuck lists the stage label still on an open issue or PR, whoever added it.",
+    "A commit with no author date is kept. The metrics commit shape does not require one.",
+    "Signal comments are counted by kind only. Their text is not shown. No issue carries factory:signals today, so this is often zero."
+  ],
+  "metrics": [
+    {
+      "id": "implement",
+      "name": "1. Implement",
+      "points_at": "Implement prompt, the Project check, or Tickets that need local work",
+      "rows": [
+        {
+          "all_time": "16/17 (94%)",
+          "label": "Drafts opened",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "2/3 (67%)"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "4/4 (100%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "5/5 (100%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "5/5 (100%)"
+            }
+          ]
+        },
+        {
+          "all_time": "4/20 (20%)",
+          "label": "Failed runs",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0/2 (0%)"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "4/8 (50%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0/5 (0%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0/5 (0%)"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "check-failed",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "no-change",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "publish-failed",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "cancelled",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "0",
+          "label": "other",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "factory:failed",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "factory:run-local",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "first-pass",
+      "name": "2. First-pass Review",
+      "points_at": "Build prompt or Review criteria",
+      "rows": [
+        {
+          "all_time": "7/13 (54%)",
+          "label": "First Review PASS",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "3/4 (75%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "2/4 (50%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "2/5 (40%)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rework",
+      "name": "3. Rework and human handoff",
+      "points_at": "Rework loop and the review cap",
+      "rows": [
+        {
+          "all_time": "4 rounds / 16 drafts",
+          "label": "Rework rounds per draft",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0 rounds / 2 drafts"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "2 rounds / 4 drafts"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "1 round / 5 drafts"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "1 round / 5 drafts"
+            }
+          ]
+        },
+        {
+          "all_time": "3/16 (19%)",
+          "label": "Drafts with rework",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0/2 (0%)"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1/4 (25%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "1/5 (20%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "1/5 (20%)"
+            }
+          ]
+        },
+        {
+          "all_time": "1/16 (6%)",
+          "label": "Stopped",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0/2 (0%)"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1/4 (25%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0/5 (0%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0/5 (0%)"
+            }
+          ]
+        },
+        {
+          "all_time": "1/13 (8%)",
+          "label": "Merged with owner commits",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1/4 (25%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0/4 (0%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0/5 (0%)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ci",
+      "name": "4. CI",
+      "points_at": "The named check",
+      "rows": [
+        {
+          "all_time": "13/13 (100%)",
+          "label": "First run passed",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "4/4 (100%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "4/4 (100%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "5/5 (100%)"
+            }
+          ]
+        },
+        {
+          "all_time": "1/1 (100%)",
+          "label": "check <project> & \"quotes\"",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "1/1 (100%)"
+            }
+          ]
+        },
+        {
+          "all_time": "1/14 (7%)",
+          "label": "factory tests",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "0/4 (0%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0/4 (0%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "1/6 (17%)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cycle",
+      "name": "5. Cycle time",
+      "points_at": "The slowest stage",
+      "queue_wait_line": "Queue wait has no sample for 1 draft (no factory:start on the timeline). Start to draft still uses the bot's removal of ready-for-agent, ready-for-factory or factory:start.",
+      "queue_wait_missing": 1,
+      "rows": [
+        {
+          "all_time": "5m 00s median, 5m 30s p90 (n=15)",
+          "label": "queue wait",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "5m 00s median, 5m 00s p90 (n=2)"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "5m 00s median, 5m 00s p90 (n=3)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "5m 00s median, 5m 00s p90 (n=5)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "5m 30s median, 5m 30s p90 (n=5)"
+            }
+          ]
+        },
+        {
+          "all_time": "10m 00s median, 11m 00s p90 (n=16)",
+          "label": "start to draft",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "10m 00s median, 10m 00s p90 (n=2)"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "10m 00s median, 10m 00s p90 (n=4)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "10m 00s median, 10m 00s p90 (n=5)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "11m 00s median, 11m 00s p90 (n=5)"
+            }
+          ]
+        },
+        {
+          "all_time": "1h 00m median, 1h 00m p90 (n=7)",
+          "label": "draft to first Review PASS",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1h 00m median, 1h 00m p90 (n=3)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "1h 00m median, 1h 00m p90 (n=2)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "1h 00m median, 1h 00m p90 (n=2)"
+            }
+          ]
+        },
+        {
+          "all_time": "1d 00h median, 1d 00h p90 (n=13)",
+          "label": "draft to merge",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1d 00h median, 1d 00h p90 (n=4)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "1d 00h median, 1d 00h p90 (n=4)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "1d 00h median, 1d 00h p90 (n=5)"
+            }
+          ]
+        },
+        {
+          "all_time": "draft to merge (1d 00h)",
+          "label": "Slowest stage",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "start to draft (10m 00s)"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "draft to merge (1d 00h)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "draft to merge (1d 00h)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "draft to merge (1d 00h)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outcomes",
+      "name": "6. Stuck now and bad outcomes",
+      "note": "Sample too small (minimum 5).",
+      "points_at": "The stage where work waits, and quality after merge",
+      "rows": [
+        {
+          "all_time": "2/13 (15%)",
+          "label": "Bad outcomes",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "n/a"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1/4 (25%)"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "1/4 (25%)"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0/5 (0%)"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "reverted",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "1",
+          "label": "followup_fix",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "1"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "0"
+            }
+          ]
+        },
+        {
+          "all_time": "11",
+          "label": "none",
+          "weeks": [
+            {
+              "iso_week": "2026-W47",
+              "value": "0"
+            },
+            {
+              "iso_week": "2026-W48",
+              "value": "3"
+            },
+            {
+              "iso_week": "2026-W49",
+              "value": "3"
+            },
+            {
+              "iso_week": "2026-W50",
+              "value": "5"
+            }
+          ]
+        }
+      ],
+      "stuck_days": 3
+    }
+  ],
+  "min_samples": 3,
+  "rule": "The worst stage is the eligible stage that regressed furthest from its baseline. The baseline pools every earlier ISO week. A stage is eligible when this week and the baseline each have at least 3 observations. Rate stages score by how many percentage points worse this week is (percents use the metrics report's rounding). A failing check scores by its failure rate the same way. Duration stages score by the percent the median slowed, rounded, and only when the baseline median is above zero. The highest score wins. A tie takes the earliest stage in this order: first-pass Review, Implement drafts, Implement failures, CI first run, then failing checks by job name, rework, stopped, owner commits, bad outcomes, queue wait, start to draft, draft to first Review PASS, draft to merge. A score of zero or less is not a regression: the line says none is worse than its baseline. When no stage is eligible, the line says this week has too little data.",
+  "signals": {
+    "points_at": "Factory signals (counts by kind; comment text is not shown)",
+    "rows": [
+      {
+        "all_time": "1",
+        "label": "implement-failed",
+        "weeks": [
+          {
+            "iso_week": "2026-W47",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W48",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W49",
+            "value": "1"
+          },
+          {
+            "iso_week": "2026-W50",
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "all_time": "0",
+        "label": "rework-failed",
+        "weeks": [
+          {
+            "iso_week": "2026-W47",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W48",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W49",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W50",
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "all_time": "0",
+        "label": "retry",
+        "weeks": [
+          {
+            "iso_week": "2026-W47",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W48",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W49",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W50",
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "all_time": "0",
+        "label": "rework",
+        "weeks": [
+          {
+            "iso_week": "2026-W47",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W48",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W49",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W50",
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "all_time": "0",
+        "label": "stopped",
+        "weeks": [
+          {
+            "iso_week": "2026-W47",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W48",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W49",
+            "value": "0"
+          },
+          {
+            "iso_week": "2026-W50",
+            "value": "0"
+          }
+        ]
+      }
+    ]
+  },
+  "stuck": [
+    {
+      "age_days": 20,
+      "issue": 433,
+      "kind": "issue",
+      "label": "ready-for-human",
+      "number": 433,
+      "pr": null
+    },
+    {
+      "age_days": 9,
+      "issue": 434,
+      "kind": "issue",
+      "label": "in-progress",
+      "number": 434,
+      "pr": 534
+    },
+    {
+      "age_days": 4,
+      "issue": 431,
+      "kind": "pr",
+      "label": "factory:rework",
+      "number": 531,
+      "pr": 531
+    }
+  ],
+  "stuck_days": 3,
+  "worst": {
+    "baseline": "62%",
+    "baseline_weeks": "weeks 48-49",
+    "line": "Worst stage this week: first-pass Review 40%, baseline 62% (weeks 48-49)",
+    "score": 22,
+    "stage": "first-pass Review",
+    "status": "stage",
+    "this_week": "40%"
+  }
+}

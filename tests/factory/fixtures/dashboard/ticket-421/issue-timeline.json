@@ -1,0 +1,32 @@
+[
+  {
+    "event": "labeled",
+    "label": {
+      "name": "owner:implement"
+    },
+    "actor": {
+      "login": "travism26"
+    },
+    "created_at": "2026-12-08T10:00:00Z"
+  },
+  {
+    "event": "labeled",
+    "label": {
+      "name": "factory:start"
+    },
+    "actor": {
+      "login": "travism26-factory[bot]"
+    },
+    "created_at": "2026-12-08T10:05:30Z"
+  },
+  {
+    "event": "unlabeled",
+    "label": {
+      "name": "factory:start"
+    },
+    "actor": {
+      "login": "travism26-factory[bot]"
+    },
+    "created_at": "2026-12-08T12:00:00Z"
+  }
+]

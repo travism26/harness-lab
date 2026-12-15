@@ -1,0 +1,12 @@
+[
+  {
+    "event": "labeled",
+    "label": {
+      "name": "factory:rework"
+    },
+    "actor": {
+      "login": "travism26-factory[bot]"
+    },
+    "created_at": "2026-12-06T00:00:00Z"
+  }
+]

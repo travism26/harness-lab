@@ -538,6 +538,40 @@ After the table the report prints an Unusual cost section, from the merged Run r
 
 `--fixtures DIR` reads a directory of `ticket-<N>/` (`issue-comments.json`, `pr-comments.json`, `issue-timeline.json`, `pr-timeline.json`, `pr.json`, `pr-commits.json`, `ci-runs.json`) and a top-level `main-subjects.json` instead of GitHub, and `--backfill FILE` reads a backfill file. A fixtures directory holding a token-shaped string is refused. `tests/factory/fixtures/metrics/` holds fixtures cut down from real API JSON (prose replaced by placeholders, markers built by `factory/record.py`) and the golden table `tests/factory/fixtures/metrics/golden.md`. `ticket-9001`, `ticket-9003`, `ticket-9005` and `ticket-9007` are synthetic (see `tests/factory/fixtures/metrics/SYNTHETIC.md`).
 
+### Factory dashboard
+
+From a checkout of this repo, with `gh` logged in:
+
+```sh
+uv run python -m factory.dashboard --repo travism26/harness-lab --as-of YYYY-MM-DD --out factory-dashboard.html
+```
+
+`YYYY-MM-DD` is the day the report is for (the clock). The command writes `factory-dashboard.html` and `factory-dashboard.json` in the current directory. The page is one self-contained file: inline CSS, inline SVG, no JavaScript, no external assets. The JSON is the computed values. A second run with the same `--as-of` writes the same bytes. It reads through `gh`, posts nothing, and calls no model. `--stuck-days` defaults to 3. Live runs also read `factory/run-records-backfill.jsonl` when that file exists, the same way the metrics report does.
+
+Opening the page shows a "worst stage this week" line first, then the six metrics per ISO week with the all-time value beside each week, then the open issues and PRs stuck in one factory stage. All-time includes this week. The baseline in the worst-stage line does not: it pools every earlier ISO week.
+
+The worst stage is the eligible stage that regressed furthest from its baseline. The baseline pools every earlier ISO week. A stage is eligible when this week and the baseline each have at least 3 observations. Rate stages score by how many percentage points worse this week is (percents use the metrics report's rounding). A failing check scores by its failure rate the same way. Duration stages score by the percent the median slowed, rounded, and only when the baseline median is above zero. The highest score wins. A tie takes the earliest stage in this order: first-pass Review, Implement drafts, Implement failures, CI first run, then failing checks by job name, rework, stopped, owner commits, bad outcomes, queue wait, start to draft, draft to first Review PASS, draft to merge. A score of zero or less is not a regression: the line says none is worse than its baseline. When no stage is eligible, the line says this week has too little data.
+
+| Metric | Counted in the week of | What it measures |
+|---|---|---|
+| Drafts opened | The claim comment, or the earliest Implement record when there is no claim comment | Claimed Tickets whose pull request exists on or before `--as-of` |
+| Failed runs | The Implement record's `ts` | Implement runs whose `reason` is `check-failed`, `no-change`, `publish-failed` or `cancelled`, over Implement runs. `factory:failed` (including legacy `factory-failed`) and `factory:run-local` are counts of labels the bot added, not a rate |
+| First Review PASS | The first Review record for that pull request | Drafts whose first Review verdict was PASS, over drafts that have a first Review by `--as-of`. This is `Ticket.first_review` |
+| Rework rounds, drafts with rework, stopped | The pull request's `created_at` | `Facts.rework_rounds` and `Facts.escalated`: the bot's `factory:rework-N` or legacy `rework:N`, and the bot's `factory:stopped`, `factory-stopped` or `ready-for-human`. A later `--as-of` can change an earlier week while the draft is still open |
+| Merged with owner commits | `merged_at` | Merges with at least one commit `Facts.owner_commits` does not attribute to the bot |
+| First run passed | The first CI run's `created_at` | The first run named CI on `factory/issue-<N>`, the metrics report's CI column. Pending runs are left out. Failing job names come from every CI run in the week, not only the first |
+| Cycle time | When the interval ended | Queue wait is `ready-for-agent` or `owner:implement` to the bot's `factory:start`. Start to draft is `Facts.start_to_draft`. Draft to first Review PASS ends at the earliest PASS. Draft to merge ends at `merged_at`. The cell is the median and the nearest-rank p90. The slowest stage is the highest median |
+| Bad outcomes | `merged_at` | `reverted`, `followup_fix` or `none`, from `factory/impact_backtest.py`. The note `Sample too small (minimum 5).` is that report's rule |
+| Stuck now | The label's `created_at`, measured to `--as-of` | An open issue or PR whose current factory stage label has been on for longer than `--stuck-days`. Longer than 3 means 4 days is listed and 3 is not |
+
+Rework rounds, stops, `factory:failed` and `factory:run-local` count labels the factory bot added. A label a person added does not. Stuck lists the stage label still on, whoever added it, including legacy `in-progress`, `rework`, `rework:N`, `factory-stopped` and `ready-for-human`.
+
+Queue wait has no sample when the timeline has no `factory:start`. Older Tickets record the start as the bot removing `ready-for-agent`, `ready-for-factory` or `factory:start`, which start-to-draft already uses. Revert subjects have no date, so `--as-of` does not drop a revert whose commit landed later. A follow-up pull request created after `--as-of` is left out. A commit with no author date is kept. Signal comments are counted by kind with `factory/signals.py`'s marker and are not quoted; no issue carries `factory:signals` today, so that table is often zero. The same miss is what `factory.retro` already gathers, and the owner drafts the `owner:retro` proposals issue from it. The worst-stage line is the measurement to record on the next Ticket: the stage, the baseline weeks and the value.
+
+`--fixtures DIR` reads the metrics directory shape, plus `issue.json` (`state`, `closed_at`), CI jobs on `ci-runs.json`, `prs.json` for the backtest, and `signals-issues.json`. `tests/factory/fixtures/dashboard/` is the recorded fixture, with `--as-of 2026-12-10` and `--backfill tests/factory/fixtures/dashboard/backfill.jsonl`. A token-shaped string is refused.
+
+**Publishing (Travis's step, not this repo).** Copy `factory-dashboard.html` to `public/factory/index.html` in `travism26/travism26.github.io` and open a pull request there. That site is a Vite build deployed from `dist/`, so Vite copies `public/` into `dist/` and the page is served at https://travism26.github.io/factory/. This is untested: that repo has no `public/` folder today, and its checks have not been run with one. Nothing in this repo changes `travism26/travism26.github.io`.
+
 ### Impact backtest
 
 `uv run python -m factory.impact_backtest --repo travism26/harness-lab` prints a markdown table of the repository's merged pull requests, oldest merge first (then by number), then a summary. Each row has the number, the merge time, the Impact level and one outcome label. The level is what `classify` returns for the pull request's changed paths (a rename's old path included) under `factory/impact_paths.json`. An open pull request, a draft, or a closed one that was not merged is never a row. The command only prints: it posts nothing and calls no model. `uv run python -m factory.impact_backtest --fixtures DIR` reads `prs.json` and `main-subjects.json` from a directory instead of GitHub and runs no `gh`; `--repo` and `--fixtures` are exclusive and one is required. A fixture holding a token-shaped string, a missing one or an unreadable one exits 1 with no report. `tests/factory/fixtures/impact-backtest/` holds synthetic fixtures and golden files.

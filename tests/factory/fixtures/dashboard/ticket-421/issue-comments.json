@@ -1,0 +1,19 @@
+[
+  {
+    "id": 35,
+    "user": {
+      "login": "travism26-factory[bot]"
+    },
+    "created_at": "2026-12-08T09:00:00Z",
+    "body": "The factory started this Ticket.\n",
+    "issue_url": "https://api.github.com/repos/travism26/harness-lab/issues/421"
+  },
+  {
+    "id": 36,
+    "user": {
+      "login": "travism26-factory[bot]"
+    },
+    "created_at": "2026-12-08T12:30:00Z",
+    "body": "opened\n<!-- factory:run {\"schema\":1,\"attempt\":1,\"repo\":\"travism26/harness-lab\",\"outcome\":\"ok\",\"reason\":null,\"verdict\":null,\"ts\":\"2026-12-08T12:30:00Z\",\"workflow\":\"implement\",\"run_id\":7821,\"issue\":421,\"pr\":521} -->"
+  }
+]

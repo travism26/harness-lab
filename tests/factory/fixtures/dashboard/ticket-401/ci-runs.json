@@ -1,0 +1,19 @@
+{
+  "workflow_runs": [
+    {
+      "id": 8501,
+      "name": "CI",
+      "conclusion": "success",
+      "created_at": "2026-11-24T12:30:00Z",
+      "head_branch": "factory/issue-401"
+    }
+  ],
+  "jobs": [
+    {
+      "run_id": 8501,
+      "name": "factory tests",
+      "conclusion": "success",
+      "started_at": "2026-11-24T12:30:00Z"
+    }
+  ]
+}

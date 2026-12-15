@@ -1,0 +1,10 @@
+[
+  {
+    "id": 8,
+    "user": {
+      "login": "travism26-factory[bot]"
+    },
+    "created_at": "2026-11-24T13:10:00Z",
+    "body": "REVIEW_SHOULD_NOT_LEAK\n<!-- factory:run {\"schema\":1,\"attempt\":1,\"repo\":\"travism26/harness-lab\",\"outcome\":\"ok\",\"reason\":null,\"verdict\":\"PASS\",\"ts\":\"2026-11-24T13:10:00Z\",\"workflow\":\"review\",\"run_id\":7901,\"issue\":401,\"pr\":501,\"summary\":\"REVIEW_SHOULD_NOT_LEAK\"} -->"
+  }
+]
