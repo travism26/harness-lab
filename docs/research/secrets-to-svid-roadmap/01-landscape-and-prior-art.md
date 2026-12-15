@@ -122,9 +122,9 @@ Indeed measured its secrets before building. Half of its AWS IAM keys could reac
 - [vendor] https://www.cncf.io/announcements/2022/09/20/spiffe-and-spire-projects-graduate-from-cloud-native-computing-foundation-incubator/: graduation announcement. Read: full
 - [vendor] https://raw.githubusercontent.com/cncf/toc/de9ab36/proposals/graduation/spiffe_spire.md: graduation proposal, 2022. Read: full
 - [vendor] https://cloudsecurityalliance.org/articles/everyone-wants-spiffe-almost-no-one-can-afford-to-build-it-right: critique by a vendor employee, October 28, 2026. Read: part
-- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: Uber's main write-up. Not read for this note. Read later in [R8](08-skill-boundaries.md), from an archive snapshot
-- [independent] https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82: bank case with Vault. Not read for this note. Read later in [R8](08-skill-boundaries.md), from an archive snapshot
-- [independent] https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf: Square's ten lessons. Read: not reached (404 again on 2026-12-15; see [R8](08-skill-boundaries.md))
+- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: Uber's main write-up. Not read for this note
+- [independent] https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82: bank case with Vault. Not read for this note
+- [independent] https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf: Square's ten lessons. Read: not reached
 - [independent] https://static.sched.com/hosted_files/colocatedeventsna2025/eb/From%20Adoption%20to%20Innovation%20LinkedIn%E2%80%99s%20SPIRE%20Journey.pdf: LinkedIn slides. Read: not reached
 
 ## Unknowns

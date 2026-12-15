@@ -180,7 +180,7 @@ All of this is self-reported and anecdotal. No source measures a gated program. 
 - [independent] https://engineering.indeedblog.com/blog/2024/07/workload-identity-with-spire-oidc-for-k8s-istio/: adopter topology and rollout problems, July 2024. Read: full
 - [independent] https://cncf.io/blog/2022/02/23/operating-multiple-high-density-bare-metal-clusters-in-a-highly-regulated-industry: mutual TLS at a regulated financial platform, February 2022. Read: full
 - [vendor] https://cloudsecurityalliance.org/articles/everyone-wants-spiffe-almost-no-one-can-afford-to-build-it-right: duration estimates written by Aembit. Read: part
-- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: adopter journey from the ticket. Not read for this note. An archive snapshot is read in [R8](08-skill-boundaries.md)
+- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: adopter journey from the ticket. Not read for this note
 
 ## Unknowns
 

@@ -14,7 +14,7 @@ How should the move from static service-to-service secrets to SPIFFE identity be
 
 Keep the four skills. Do not merge Discover with Plan, and do not merge Migrate with Retire. Do not split Migrate by mechanism yet. Migrate advances only a pair whose approved treatment is "replace with an SVID". The other treatments stay in the plan until a worked example shows their stages. Issuer install and the evidence file stay outside the skills. [proposal]
 
-No open pull request in this repo, and no remote branch, is already that note. Open [Goal #324](https://github.com/travism26/harness-lab/issues/324) and [Spec #325](https://github.com/travism26/harness-lab/issues/325) specify one skill that detects and converts two local Go services, and [issue #332](https://github.com/travism26/harness-lab/issues/332) specifies one eval for that skill. Those issues stay as they are. This note does not build them. [inference]
+No open pull request in this repo, and no remote branch, is already that note. Open [Goal #324](https://github.com/travism26/harness-lab/issues/324) and [Spec #325](https://github.com/travism26/harness-lab/issues/325) specify one skill that detects and converts two local Go services, and [issue #332](https://github.com/travism26/harness-lab/issues/332) specifies the case set for that skill. Those issues stay as they are. This note does not build them. [inference]
 
 ### 1. Order of work, and where the worked example leaves the roadmap
 
@@ -140,15 +140,15 @@ Issuer install is one reviewed change, done once. The Istio commit is that chang
 
 ### 3. How to evaluate the skills later
 
-This is a proposal. It builds nothing. [proposal]
+This is a design in this note. It builds nothing. [proposal]
 
-The fixture is a small fixed app of two or three services. One internal call uses a static token and is `replace-with-svid`. A second value behaves like a third-party API key, and a third signs an end-user session. The last two are `stays` or `broker`. They are not `replace-with-svid`. [proposal]
+The later test app is two or three services. One internal call uses a static token and is `replace-with-svid`. A second value behaves like a third-party API key, and a third signs an end-user session. The last two are `stays` or `broker`. They are not `replace-with-svid`. [proposal]
 
-The lab glossary defines Average pass rate as the passed runs over the runs in one report, and Pass^3 as the cases that passed on every repeat, with three repeats. This proposal uses those two counts. It is not a Bench until the cases are recorded as Bench cases. [proposal]
+The lab glossary defines Average pass rate as the passed runs over the runs in one report, and Pass^3 as the cases that passed on every repeat, with three repeats. This note uses those two counts. It is not a Bench until the cases are recorded as Bench cases. [proposal]
 
 Each case runs three times. The per-run checks need no cluster:
 
-- Discover: the script matches the fixture map, the planted token is a row, a decoy string is a false positive, the signing key's draft verdict is stays, and the output contains no value.
+- Discover: the script matches the planted map, the planted token is a row, a decoy string is a false positive, the signing key's draft verdict is stays, and the output contains no value.
 - Plan: every id has one of the five treatments, stage names are the roadmap's, an omitted `both` has a reason, and the third-party key is not `replace-with-svid`.
 - Migrate: the run produces one commit for the requested stage, and a result set that still accepts a bare key is not labeled `both`.
 - Retire: a delete with no disabled evidence file fails.
@@ -175,7 +175,7 @@ The first bar is an Average pass rate of about 80% on the per-run checks. Pass^3
 
 **What the two posts show.** Uber runs the issuer fleet and a client library, and does not describe retiring secrets. Macquarie describes Vault issuing JWT-SVIDs from cloud logins and ITSM data, and does not describe a pair's stages. [independent]
 
-**What this note proposes.** Four skills, one evidence format, Migrate limited to `replace-with-svid`, and an 80% Average pass rate as a first bar on checks that need no cluster. No skill has been written, and the bar has not been measured. [proposal]
+**What this note recommends.** Four skills, one evidence format, Migrate limited to `replace-with-svid`, and an 80% Average pass rate as a first bar on checks that need no cluster. No skill has been written, and the bar has not been measured. [proposal]
 
 ## Sources
 
@@ -198,14 +198,14 @@ The first bar is an Average pass rate of about 80% on the per-run checks. Pass^3
 - [independent] https://github.com/travism26/harness-lab/issues/324: open goal for one two-service demo. Read: full
 - [independent] https://github.com/travism26/harness-lab/issues/325: open spec for that demo, one skill. Read: full
 - [independent] https://github.com/travism26/harness-lab/issues/330: the single conversion skill. Read: full
-- [independent] https://github.com/travism26/harness-lab/issues/332: eval set for that one skill. Read: full
+- [independent] https://github.com/travism26/harness-lab/issues/332: the case set for that one skill. Read: full
 
 ## Unknowns
 
 - **Square's lessons.** The PDF, the sched page, and a transcript were not in hand. A search index returned a partial extract of the PDF. It was not checked against the file, so it is not used. The confpad summary is marked AI-written and is not used. R1's reading of the SPIFFE book still stands for Square, and it was not re-opened for this note.
 - **Macquarie's figures.** Figure 7 and tables 1 and 2 are images in the snapshot. The step-by-step cells were not read. The prose around them was.
 - **Uber's secrets program.** The post names it as a future topic. There is no secret-retirement order in the post that was read.
-- **The wait.** The worked example reports no unused period before delete. The roadmap's 7 days and 90 days are still proposals with no new measurement.
+- **The wait.** The worked example reports no unused period before delete. The roadmap's 7 days and 90 days are still unmeasured.
 - **Cluster re-run.** The caller table and the rollback times are taken from the pull request. This note did not re-run the cluster.
-- **The open demo.** Issues #324 to #332 still specify one skill and one eval. This note does not close them.
+- **The open demo.** Issues #324 to #332 still specify one skill and one case set. This note does not close them.
 - **Glossary.** "Skill" is not a glossary term. This note does not add one.

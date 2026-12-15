@@ -298,9 +298,9 @@ Only sources cited above are listed. The eight notes list the rest.
 - [vendor] https://www.postgresql.org/docs/current/auth-cert.html: Common Name check. Read: part
 - [vendor] https://www.redhat.com/en/blog/passwordless-workload-identity-openshift: pilot claims (August 2026). Read: part
 - [vendor] https://www.defakto.security/blog/simplifying-spiffe-accessible-workload-identity-with-spirl/: deployment time claim (November 2023). Read: part
-- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: Uber's main write-up. Read later in [R8](08-skill-boundaries.md), from an archive snapshot. Direct request returned 406
-- [independent] https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82: bank case with Vault. Read later in [R8](08-skill-boundaries.md), from an archive snapshot. Direct request returned 403
-- [independent] https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf: Square's ten lessons. Read: not reached (404 on 2026-12-15; see [R8](08-skill-boundaries.md))
+- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: Uber's main write-up. See [R8](08-skill-boundaries.md)
+- [independent] https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82: bank case with Vault. See [R8](08-skill-boundaries.md)
+- [independent] https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf: Square's ten lessons. Read: not reached. See [R8](08-skill-boundaries.md)
 - [independent] https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C/section-164.312: official HIPAA safeguards text. Read: not reached
 - [independent] https://www.aicpa-cima.com/resources/article/2017-trust-services-criteria-with-revised-points-of-focus-2022: official SOC 2 criteria. Read: not reached
 
