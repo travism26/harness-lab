@@ -180,11 +180,11 @@ All of this is self-reported and anecdotal. No source measures a gated program. 
 - [independent] https://engineering.indeedblog.com/blog/2024/07/workload-identity-with-spire-oidc-for-k8s-istio/: adopter topology and rollout problems, July 2024. Read: full
 - [independent] https://cncf.io/blog/2022/02/23/operating-multiple-high-density-bare-metal-clusters-in-a-highly-regulated-industry: mutual TLS at a regulated financial platform, February 2022. Read: full
 - [vendor] https://cloudsecurityalliance.org/articles/everyone-wants-spiffe-almost-no-one-can-afford-to-build-it-right: duration estimates written by Aembit. Read: part
-- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: adopter journey from the ticket. Read: not reached
+- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: adopter journey from the ticket. Not read for this note
 
 ## Unknowns
 
-- **Uber's account.** The site refused the fetch ([Uber](https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/) [independent]). Its rollout order and timeline are missing. Conference slides from another large adopter returned 404.
+- **Uber's account.** This note was written without the post. The live URL refused the fetch ([Uber](https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/) [independent]). [R8](08-skill-boundaries.md) later read an archive snapshot. The phases above do not use that post. Conference slides from another large adopter returned 404.
 - **Regulated evidence.** I found no public account of a hospital, insurer or bank completing this migration with its change records, gates or audit results.
 - **Durations.** I found no measured duration for any phase, so there is no calendar.
 - **Thresholds.** I found no published basis for the gate numbers.
