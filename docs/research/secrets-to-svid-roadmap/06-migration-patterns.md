@@ -191,14 +191,14 @@ What sources recommend, predict or market:
 - [independent] https://developer.squareup.com/blog/providing-mtls-identities-to-lambdas/: Square's move (2020). Read: full
 - [independent] https://engineering.indeedblog.com/blog/2024/07/workload-identity-with-spire-oidc-for-k8s-istio/: Indeed's rollout (2024). Read: full
 - [vendor] https://www.redhat.com/en/blog/passwordless-workload-identity-openshift: adoption advice (2026). Read: full
-- [vendor] https://www.uber.com/blog/our-journey-adopting-spiffe-spire: Uber's rollout. Read: not reached
+- [vendor] https://www.uber.com/blog/our-journey-adopting-spiffe-spire: Uber's rollout. Not read for this note. An archive snapshot of the same article is read in [R8](08-skill-boundaries.md)
 - [vendor] https://www.hashicorp.com/en/blog/vault-enterprise-1-21-spiffe-auth-fips-140-3-level-1-compliance-granular-secret-recovery: 1.21 launch. Read: not reached
 - [vendor] https://www.npmjs.com/package/@jeengbe/spiffe: exact release date. Read: not reached
 
 ## Unknowns
 
 - No public source found describes a move from shared API keys to SPIFFE with both accepted at once, its length, or a rollback that was used.
-- [Uber's own post](https://www.uber.com/blog/our-journey-adopting-spiffe-spire) [vendor] refused the fetch (406). Its later results are missing here.
+- [Uber's own post](https://www.uber.com/blog/our-journey-adopting-spiffe-spire) [vendor] returned 406 to this note. [R8](08-skill-boundaries.md) later read an archive snapshot of the same article. The findings above do not use it.
 - [HashiCorp's 1.21 post](https://www.hashicorp.com/en/blog/vault-enterprise-1-21-spiffe-auth-fips-140-3-level-1-compliance-granular-secret-recovery) [vendor] refused the fetch (429). Whether HCP Vault Dedicated tiers include the method was not established.
 - [npm](https://www.npmjs.com/package/@jeengbe/spiffe) [vendor] refused the fetch (403), so the TypeScript release date is approximate.
 - Whether Vault's `cert` method also needs a common name was not found in its docs. Test it with a default SPIRE certificate.

@@ -4,7 +4,7 @@
 
 What is the start-to-finish roadmap for moving an organization from static service-to-service secrets to SPIFFE workload identity, with one track for a large regulated organization, one for a small team, and a sourced case for why the move is faster and more secure?
 
-This doc joins seven research notes. Each note holds the detail and the full source list:
+This doc joins eight research notes. Each note holds the detail and the full source list:
 
 - R1: [landscape and prior art](01-landscape-and-prior-art.md)
 - R2: [discovery and inventory](02-discovery-and-inventory.md)
@@ -13,6 +13,7 @@ This doc joins seven research notes. Each note holds the detail and the full sou
 - R5: [fast-team playbook](05-fast-team-playbook.md)
 - R6: [migration patterns](06-migration-patterns.md)
 - R7: [before/after comparison design](07-before-after-comparison-design.md)
+- R8: [skill boundaries](08-skill-boundaries.md)
 
 Terms used here:
 
@@ -250,7 +251,7 @@ The problem is real. Cloudflare was breached in 2023 through one service token a
 
 ## Sources
 
-Only sources cited above are listed. The seven notes list the rest.
+Only sources cited above are listed. The eight notes list the rest.
 
 - [independent] https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204A.pdf: root CA, certificate lifetime, authentication before issuance (May 2020). Read: part
 - [independent] https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204.pdf: no API keys alone for sensitive APIs (August 2019). Read: part
@@ -297,9 +298,9 @@ Only sources cited above are listed. The seven notes list the rest.
 - [vendor] https://www.postgresql.org/docs/current/auth-cert.html: Common Name check. Read: part
 - [vendor] https://www.redhat.com/en/blog/passwordless-workload-identity-openshift: pilot claims (August 2026). Read: part
 - [vendor] https://www.defakto.security/blog/simplifying-spiffe-accessible-workload-identity-with-spirl/: deployment time claim (November 2023). Read: part
-- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: Uber's main write-up. Read: not reached
-- [independent] https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82: bank case with Vault. Read: not reached
-- [independent] https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf: Square's ten lessons. Read: not reached
+- [independent] https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/: Uber's main write-up. Read later in [R8](08-skill-boundaries.md), from an archive snapshot. Direct request returned 406
+- [independent] https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82: bank case with Vault. Read later in [R8](08-skill-boundaries.md), from an archive snapshot. Direct request returned 403
+- [independent] https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf: Square's ten lessons. Read: not reached (404 on 2026-12-15; see [R8](08-skill-boundaries.md))
 - [independent] https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C/section-164.312: official HIPAA safeguards text. Read: not reached
 - [independent] https://www.aicpa-cima.com/resources/article/2017-trust-services-criteria-with-revised-points-of-focus-2022: official SOC 2 criteria. Read: not reached
 
@@ -314,7 +315,7 @@ Only sources cited above are listed. The seven notes list the rest.
 - **The gate numbers and waits.** They have no published basis. Change them after the pilot.
 - **Istio at 1 hour.** Its 24 hour default is documented. How to shorten it safely, and the cost, was not researched.
 - **What happens to an SVID after its entry is deleted.** R7 read this from SPIRE's code. It has not been observed.
-- **Unread sources.** The [Uber post](https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/) [independent] and the [Macquarie post](https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82) [independent] refused the fetch, and [Square's ten lessons](https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf) [independent] returned 404. They could change the rollout order and the vault section.
+- **Sources read after this roadmap.** [R8](08-skill-boundaries.md) read the [Uber post](https://www.uber.com/us/en/blog/our-journey-adopting-spiffe-spire/) [independent] and the [Macquarie post](https://medium.com/macquarie-engineering-blog/embracing-modern-identity-with-spiffe-and-hashicorp-vault-a-macquarie-bank-journey-9f17ae748f82) [independent] from archive snapshots. Neither post changes the phase order above. [Square's ten lessons](https://static.sched.com/hosted_files/spiffespiredayna20/b7/Production%20Identity%20Day%202020%20Talk.pdf) [independent] still returns 404.
 - **Official compliance text.** The [HIPAA rule text](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C/section-164.312) [independent] and the [SOC 2 criteria](https://www.aicpa-cima.com/resources/article/2017-trust-services-criteria-with-revised-points-of-focus-2022) [independent] were not reached. [R4](04-compliance-and-evidence-mapping.md) uses reprints. Its mapping is a reading, not audit advice.
 
 ### Open questions for Travis
@@ -324,5 +325,6 @@ Only sources cited above are listed. The seven notes list the rest.
 3. Should the lab add a vault-backed static setup? It is the stronger baseline for an enterprise, and R7 leaves it out.
 4. Is Istio's built-in identity acceptable as the small team's default, given its 24 hour certificates? If every track must meet the 1 hour decision, the default becomes SPIRE.
 5. Are 7 days unused and 7 days disabled the right minimum for the small team? This roadmap chose them without a source.
-6. Can you open the Uber post, the Macquarie post and Square's slides in a browser? They are the most useful unread sources.
+6. Square's ten-lessons PDF still returns 404, and the video page has no caption track. Uber and Macquarie were read from archive snapshots in [R8](08-skill-boundaries.md). Do you have the PDF?
 7. Does the enterprise track need PCI DSS, HITRUST or ISO 27001? R4 covers HIPAA, SOC 2 and NIST only.
+8. Should the four skills in [R8](08-skill-boundaries.md) replace the single conversion skill in [#330](https://github.com/travism26/harness-lab/issues/330)? R8 recommends the four skills, and leaves the two-service demo in [#324](https://github.com/travism26/harness-lab/issues/324) as a possible later test app.
