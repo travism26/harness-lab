@@ -540,7 +540,7 @@ After the table the report prints an Unusual cost section, from the merged Run r
 
 ### Factory dashboard
 
-From a checkout of this repo, with `gh` logged in:
+From a checkout of this repo, with `gh` logged in. The command is `python -m factory.dashboard`. Loading is `factory/dashboard_load.py`, weeks and durations are `factory/dashboard_time.py`, the worst-stage rule is `factory/dashboard_stage.py`, weekly tables are `factory/dashboard_rows.py`, the computed values are `factory/dashboard_report.py`, and the HTML and JSON are `factory/dashboard_page.py`. The share rounding and the first CI run are `factory/metrics.py` (`percent`, `_rate`, `Facts.first_ci_run`).
 
 ```sh
 uv run python -m factory.dashboard --repo travism26/harness-lab --as-of YYYY-MM-DD --out factory-dashboard.html
