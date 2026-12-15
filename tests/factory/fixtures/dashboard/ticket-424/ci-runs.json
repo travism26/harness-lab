@@ -1,0 +1,38 @@
+{
+  "workflow_runs": [
+    {
+      "id": 8524,
+      "name": "CI",
+      "conclusion": "success",
+      "created_at": "2026-12-08T12:30:00Z",
+      "head_branch": "factory/issue-424"
+    },
+    {
+      "id": 9324,
+      "name": "CI",
+      "conclusion": "failure",
+      "created_at": "2026-12-08T15:00:00Z",
+      "head_branch": "factory/issue-424"
+    }
+  ],
+  "jobs": [
+    {
+      "run_id": 8524,
+      "name": "factory tests",
+      "conclusion": "success",
+      "started_at": "2026-12-08T12:30:00Z"
+    },
+    {
+      "run_id": 9324,
+      "name": "factory tests",
+      "conclusion": "failure",
+      "started_at": "2026-12-08T15:00:00Z"
+    },
+    {
+      "run_id": 9324,
+      "name": "check <project> & \"quotes\"",
+      "conclusion": "failure",
+      "started_at": "2026-12-08T15:00:00Z"
+    }
+  ]
+}

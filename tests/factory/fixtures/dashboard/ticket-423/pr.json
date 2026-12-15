@@ -1,0 +1,10 @@
+{
+  "number": 523,
+  "state": "closed",
+  "created_at": "2026-12-08T12:11:00Z",
+  "merged_at": "2026-12-09T12:11:00Z",
+  "closed_at": "2026-12-09T12:11:00Z",
+  "head": {
+    "ref": "factory/issue-423"
+  }
+}

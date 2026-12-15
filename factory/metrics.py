@@ -290,14 +290,19 @@ class Facts:
             return "merged"
         return "closed" if self.pr.get("state") == "closed" else "open"
 
-    @property
-    def first_ci(self) -> str | None:
-        """The conclusion of the first CI run on the branch (Review and the CI gate are not CI)."""
+    def first_ci_run(self) -> dict | None:
+        """The earliest CI run on the branch. Review and the CI gate are not CI."""
         ci = sorted(
             (r for r in self.runs if r.get("name") == CI_WORKFLOW),
             key=lambda r: r.get("created_at") or "",
         )
-        return (ci[0].get("conclusion") or "pending") if ci else None
+        return ci[0] if ci else None
+
+    @property
+    def first_ci(self) -> str | None:
+        """The conclusion of the first CI run on the branch (Review and the CI gate are not CI)."""
+        run = self.first_ci_run()
+        return (run.get("conclusion") or "pending") if run else None
 
     @property
     def start_to_draft(self) -> int | None:
@@ -391,8 +396,14 @@ def tickets_from(records: list[dict], claimed: Sequence[int] = ()) -> list[Ticke
 # ---- the table -------------------------------------------------------------------
 
 
+def percent(n: int, d: int) -> int | None:
+    """The rounded share this report prints. `None` when there is nothing to share."""
+    return round(100 * n / d) if d else None
+
+
 def _rate(n: int, d: int) -> str:
-    return f"{n}/{d} ({round(100 * n / d)}%)" if d else "n/a"
+    shown = percent(n, d)
+    return f"{n}/{d} ({shown}%)" if shown is not None else "n/a"
 
 
 def _cost(tickets: list[Ticket]) -> str:
