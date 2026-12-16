@@ -1525,7 +1525,6 @@ def test_tracer_review_model_flag_sets_the_row_and_keeps_the_setup_id(
     assert row["review_model"] == "opus" and row["setup_id"] == "s"
 
 
-
 ABLATE_PATH = "skills/probe"
 ABLATE_STANDIN = """
 text = pathlib.Path(os.environ["BENCH_TICKET"]).read_text()
