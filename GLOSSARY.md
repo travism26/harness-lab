@@ -147,3 +147,7 @@ _Avoid_: Pass rate, score, success rate
 **Pass^3**:
 The Bench cases in one report that passed on every repeat, out of the Bench cases that had a Bench run. The Bench repeats each Bench case three times. A Bench case with no Bench runs is left out. A Bench case repeated fewer times than that did not pass on every repeat.
 _Avoid_: pass@k, suite, rank
+
+**Ablation pair**:
+The same Setup, on the same Bench cases, for the same repeat count, run once with one named path present in the scratch checkout and once with it absent, with a report of both arms and the difference in average pass rate, pass^3, and the medians of cost and runtime.
+_Avoid_: Ablation, A/B, experiment
