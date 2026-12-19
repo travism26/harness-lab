@@ -69,7 +69,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from factory import claude, review_pr
 from factory import ticket as ticket_mod
@@ -211,6 +211,7 @@ def standin_env(
     model: str,
     budget: float,
     keep: tuple[str, ...] = (),
+    repeat: int = 1,
 ) -> dict:
     """`keep` names credentials the harness command needs after all; the baseline
     Setup keeps the Bench's own API key and nothing else."""
@@ -221,6 +222,7 @@ def standin_env(
             "BENCH_RESULT": str(result),
             "BENCH_MODEL": model,
             "BENCH_BUDGET": f"{budget:g}",
+            "BENCH_REPEAT": str(repeat),
         }
     )
     return env
@@ -408,6 +410,7 @@ def bench_run(
     step_env: Mapping[str, str] | None = None,
     now: datetime | None = None,
     keep_env: tuple[str, ...] = (),
+    ablation: dict | None = None,
 ) -> dict:
     """One Bench run. Raises LedgerRefused before anything starts. A case with a
     patch has no build: the reservation is the review cap alone."""
@@ -429,6 +432,8 @@ def bench_run(
         ticket.write_text(Path(case["ticket"]).read_text())
         result_path = run_dir / "result.json"
         clone = scratch_clone(case["repo"], start, source_root)
+        if ablation:
+            prepare_arm(clone, ablation["path"], ablation["arm"], ablation["copy_root"])
         env = standin_env(
             step_env,
             ticket,
@@ -436,6 +441,7 @@ def bench_run(
             setup["model"],
             limits.build_cap_usd,
             keep_env,
+            setup.get("repeat", 1),
         )
 
         began = time.monotonic()
@@ -490,6 +496,12 @@ def bench_run(
                 if reported.get("duration_ms") is not None
                 else int((time.monotonic() - began) * 1000)
             ),
+            "client_build_cost_usd": (
+                float(reported["cost_usd"])
+                if isinstance(reported.get("cost_usd"), (int, float))
+                else None
+            ),
+            "client_duration_ms": reported.get("duration_ms"),
             "input_tokens": reported.get("input_tokens"),
             "output_tokens": reported.get("output_tokens"),
             "cache_creation_input_tokens": reported.get("cache_creation_input_tokens"),
@@ -504,6 +516,9 @@ def bench_run(
             "patch": Path(patch).name if patch else None,
             "planted_named": planted_named,
         }
+        if ablation:
+            row["path"] = ablation["path"]
+            row["arm"] = ablation["arm"]
         with (out / "ledger.jsonl").open("a") as f:
             f.write(json.dumps(row) + "\n")
         return row
@@ -773,6 +788,160 @@ def load_planted(cases_dir: Path, source_root: Path) -> list[tuple[str, dict]]:
     return loaded
 
 
+def check_ablate_path(path: str) -> None:
+    """Raise Refused unless `path` is relative and has no empty, dot or dot-dot segment."""
+    if path.startswith("/") or PureWindowsPath(path).is_absolute():
+        raise Refused(f"--ablate path {path!r} is absolute")
+    for segment in path.split("/"):
+        if segment in ("", ".", ".."):
+            raise Refused(
+                f"--ablate path {path!r} has an empty, dot or dot-dot segment"
+            )
+
+
+def _prefixes(path: str) -> list[str]:
+    parts = path.split("/")
+    return ["/".join(parts[: i + 1]) for i in range(len(parts))]
+
+
+def in_start_commit(repo: str, start: str, path: str) -> bool:
+    """Whether the start commit has `path`. Raises Refused when it, or a directory on
+    the way to it, is a symlink there."""
+    found = False
+    for prefix in _prefixes(path):
+        line = _git("ls-tree", start, "--", prefix, cwd=Path(repo))
+        if not line:
+            return False
+        if line.split(None, 1)[0] == "120000":
+            raise Refused(f"--ablate path {path!r} is a symlink in the start commit")
+        found = True
+    return found
+
+
+def in_source_checkout(root: Path, path: str) -> bool:
+    """Whether `root` has `path`. Raises Refused when it, or a directory on the way
+    to it, is a symlink there."""
+    for prefix in _prefixes(path):
+        target = root / prefix
+        if target.is_symlink():
+            raise Refused(f"--ablate path {path!r} is a symlink in the source checkout")
+        if not target.exists():
+            return False
+    return True
+
+
+def preflight_ablation(
+    cases: list[tuple[str, dict]], path: str, copy_root: Path
+) -> None:
+    """Refuse, before any clone, a path that is unsafe or that a case has in neither
+    its start commit nor the source checkout."""
+    check_ablate_path(path)
+    for name, case in cases:
+        in_start = in_start_commit(case["repo"], case["start_commit"], path)
+        in_source = in_source_checkout(copy_root, path)
+        if not (in_start or in_source):
+            raise Refused(
+                f"--ablate path {path!r} is in neither the start commit of {name} "
+                "nor the source checkout"
+            )
+
+
+def prepare_arm(clone: Path, path: str, arm: str, copy_root: Path) -> None:
+    """With: keep the start commit's bytes, else copy from `copy_root` (symlinks inside
+    a directory stay symlinks). Without: remove the path, as a tree or as a file."""
+    target = clone / path
+    if arm == "with":
+        if os.path.lexists(target):
+            return
+        source = copy_root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            shutil.copytree(source, target, symlinks=True)
+        else:
+            shutil.copy2(source, target)
+    elif os.path.lexists(target):
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
+
+
+def _runs(results: list[tuple[str, list[dict]]]) -> tuple[int, int, int, int]:
+    """(passed runs, runs, cases that passed every repeat, cases that ran)."""
+    rows = [r for _, rs in results for r in rs]
+    ran = [rs for _, rs in results if rs]
+    return (
+        sum(1 for r in rows if r["outcome"] == "pass"),
+        len(rows),
+        sum(1 for rs in ran if all(r["outcome"] == "pass" for r in rs)),
+        len(ran),
+    )
+
+
+def _signed(value: float, text: str) -> str:
+    return ("-" if value < 0 else "+") + text
+
+
+def ablation_difference(
+    path: str,
+    with_results: list[tuple[str, list[dict]]],
+    without_results: list[tuple[str, list[dict]]],
+    repeats: int = REPEATS,
+) -> str:
+    """The one difference line. The arrow runs from the with arm to the without arm;
+    each signed figure is the without arm's median minus the with arm's. Only the
+    client-reported figures enter a median."""
+    wp, wn, wc, wk = _runs(with_results)
+    op, on, oc, ok = _runs(without_results)
+
+    def medians(results, pick):
+        values = [v for _, rs in results for r in rs if (v := pick(r)) is not None]
+        return _median(values) if values else None
+
+    def cost(r):
+        c = r.get("client_build_cost_usd")
+        return None if c is None else float(c) + float(r["review_cost_usd"] or 0)
+
+    def runtime(r):
+        return r.get("client_duration_ms")
+
+    a, b = medians(with_results, cost), medians(without_results, cost)
+    if a is None or b is None:
+        cost_text = "median cost omitted (an arm has no client-reported cost)"
+    else:
+        d = round(b - a, 2)
+        cost_text = f"median cost {_signed(d, f'${abs(d):.2f}')}"
+    a, b = medians(with_results, runtime), medians(without_results, runtime)
+    if a is None or b is None:
+        time_text = "median runtime omitted (an arm has no client-reported duration)"
+    else:
+        d = b - a
+        if d % 60000 == 0:
+            time_text = f"median runtime {_signed(d, f'{abs(d) // 60000:g}m')}"
+        else:
+            secs = math.floor(abs(d) / 1000 + 0.5)
+            time_text = f"median runtime {_signed(d, f'{secs}s')}"
+    return (
+        f"ablation {path}: pass {wp}/{wn} → {op}/{on}, "
+        f"pass^{repeats} {wc}/{wk} → {oc}/{ok}, {cost_text}, {time_text}"
+    )
+
+
+def check_arms_match(
+    with_results: list[tuple[str, list[dict]]],
+    without_results: list[tuple[str, list[dict]]],
+    repeats: int,
+) -> None:
+    """Raise Refused, with one reason, unless both arms ran the same cases in the
+    same order and each case has `repeats` rows."""
+    if [n for n, _ in with_results] != [n for n, _ in without_results]:
+        raise Refused("the two arms ran different Bench cases")
+    for results in (with_results, without_results):
+        for name, rows in results:
+            if len(rows) != repeats:
+                raise Refused(f"{name} has {len(rows)} rows, not the {repeats} repeats")
+
+
 def replay(
     cases: list[tuple[str, dict]],
     setup: dict,
@@ -783,6 +952,7 @@ def replay(
     step_env: Mapping[str, str],
     repeats: int = REPEATS,
     keep_env: tuple[str, ...] = (),
+    ablation: dict | None = None,
 ) -> tuple[list[tuple[str, list[dict]]], str | None]:
     """Every case `repeats` times, one Bench run at a time, in order. Stops at the
     first ledger refusal and returns (rows per case, the refusal or None)."""
@@ -800,6 +970,7 @@ def replay(
                         source_root,
                         step_env,
                         keep_env=keep_env,
+                        ablation=ablation,
                     )
                 )
             except LedgerRefused as e:
@@ -821,10 +992,21 @@ def report(
 ) -> str:
     """The report, with the Review model and each case's Review errors. It makes
     no ranking."""
+    lines = header_lines(setup_id, review_model)
+    return "\n".join(lines + case_lines(results, repeats))
+
+
+def header_lines(setup_id: str, review_model: str) -> list[str]:
     lines = [NOT_COMPARABLE, "Owner steps before a comparable run:"]
     lines += [f"  {i}. {step}" for i, step in enumerate(OWNER_STEPS, 1)]
     lines.append(f"Setup {setup_id}")
     lines.append(f"Review model {review_model}")
+    return lines
+
+
+def case_lines(results: list[tuple[str, list[dict]]], repeats: int) -> list[str]:
+    """Each case's line, the twin lines and the Bench line."""
+    lines: list[str] = []
     for name, rows in results:
         if not rows:
             lines.append(f"{name}: no runs")
@@ -862,6 +1044,23 @@ def report(
                 f"{name} with its twin: {'holds' if both else 'does not hold'}"
             )
     lines.append(_bench_line(results, repeats))
+    return lines
+
+
+def ablation_report(
+    setup_id: str,
+    path: str,
+    with_results: list[tuple[str, list[dict]]],
+    without_results: list[tuple[str, list[dict]]],
+    repeats: int = REPEATS,
+    review_model: str = "sonnet",
+) -> str:
+    """The header once, each arm's case lines and Bench line, then the difference."""
+    check_arms_match(with_results, without_results, repeats)
+    lines = header_lines(setup_id, review_model)
+    lines += [f"Arm with {path}"] + case_lines(with_results, repeats)
+    lines += [f"Arm without {path}"] + case_lines(without_results, repeats)
+    lines.append(ablation_difference(path, with_results, without_results, repeats))
     return "\n".join(lines)
 
 
@@ -903,6 +1102,7 @@ def main_replay(
     cases_dir: Path = CASES_DIR,
     harness_command: str | None = None,
     planted: bool = False,
+    copy_root: Path | None = None,
 ) -> int:
     """Replay the committed cases (or, with `planted`, the planted-defect cases and
     their twins) three times each and print the report. A live invocation refuses
@@ -928,6 +1128,17 @@ def main_replay(
         print(f"bench: bad case: {e}", file=sys.stderr)
         return 2
     limits = Limits(args.monthly_cap_usd, args.build_cap_usd, args.review_cap_usd)
+    if args.ablate is not None:
+        return main_ablate(
+            args,
+            cases,
+            setup,
+            limits,
+            run_agent,
+            source_root,
+            step_env,
+            copy_root or source_root,
+        )
     results, refusal = replay(
         cases,
         setup,
@@ -942,6 +1153,56 @@ def main_replay(
     if refusal:
         print(f"bench: the ledger refuses: {refusal}", file=sys.stderr)
         return 1
+    return 0
+
+
+def main_ablate(
+    args,
+    cases: list[tuple[str, dict]],
+    setup: dict,
+    limits: Limits,
+    run_agent: Callable | None,
+    source_root: Path,
+    step_env: Mapping[str, str],
+    copy_root: Path,
+) -> int:
+    """The with arm to completion, then the without arm, then the report. A ledger
+    refusal before both arms finish prints no report and no difference line."""
+    path = args.ablate
+    try:
+        preflight_ablation(cases, path, copy_root)
+    except (Refused, RuntimeError) as e:
+        print(f"bench: refused: {e}", file=sys.stderr)
+        return 2
+    agent_fn = run_agent or live_review(step_env)
+    arms = {}
+    for arm in ("with", "without"):
+        arms[arm], refusal = replay(
+            cases,
+            setup,
+            Path(args.out),
+            limits,
+            agent_fn,
+            source_root,
+            step_env,
+            keep_env=(KEY_VAR,),
+            ablation={"path": path, "arm": arm, "copy_root": copy_root},
+        )
+        if refusal:
+            print(f"bench: the ledger refuses: {refusal}", file=sys.stderr)
+            return 1
+    try:
+        text = ablation_report(
+            setup["setup_id"],
+            path,
+            arms["with"],
+            arms["without"],
+            review_model=setup["review_model"],
+        )
+    except Refused as e:
+        print(f"bench: refused: {e}", file=sys.stderr)
+        return 1
+    print(text)
     return 0
 
 
@@ -976,9 +1237,11 @@ def main(
     version_fn: Callable[[], str | None] = installed_version,
     cases_dir: Path = CASES_DIR,
     harness_command: str | None = None,
+    copy_root: Path | None = None,
 ) -> int:
-    """`cases_dir` and `harness_command` are for tests to inject; --replay has no
-    option for either."""
+    """`cases_dir`, `harness_command` and `copy_root` (where --ablate copies a path
+    from; a live run uses the checkout that contains this module) are for tests to
+    inject; --replay has no option for any of them."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument(
         "--replay",
@@ -996,6 +1259,12 @@ def main(
         action="store_true",
         help="apply each planted patch in a scratch clone and score the check; "
         "no Review, no model call, no ledger line",
+    )
+    p.add_argument(
+        "--ablate",
+        metavar="PATH",
+        help="with --replay: run the Setup with PATH in the scratch checkout, then "
+        "without it, and print both arms and the difference",
     )
     p.add_argument("--baseline-standin", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--case", help="the Bench case's JSON file")
@@ -1019,9 +1288,22 @@ def main(
     step_env = os.environ if step_env is None else step_env
     if args.baseline_standin:
         return baseline_standin(step_env)
+    if args.ablate is not None and not args.replay:
+        print(
+            "bench: refused: --ablate needs --replay; a planted Bench run does not "
+            "invoke the harness, so the path would not be read",
+            file=sys.stderr,
+        )
+        return 2
     if args.replay:
         return main_replay(
-            args, run_agent, step_env, version_fn, cases_dir, harness_command
+            args,
+            run_agent,
+            step_env,
+            version_fn,
+            cases_dir,
+            harness_command,
+            copy_root=copy_root,
         )
     if args.replay_planted:
         return main_replay(

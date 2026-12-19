@@ -1523,3 +1523,387 @@ def test_tracer_review_model_flag_sets_the_row_and_keeps_the_setup_id(
     assert {kw["model"] for kw in reviewer.kwargs} == {"opus"}
     (row,) = ledger_rows(tmp_path)
     assert row["review_model"] == "opus" and row["setup_id"] == "s"
+
+
+ABLATE_PATH = "skills/probe"
+ABLATE_STANDIN = """
+text = pathlib.Path(os.environ["BENCH_TICKET"]).read_text()
+repeat = int(os.environ["BENCH_REPEAT"])
+present = pathlib.Path("skills/probe").is_dir()
+passes = {True: {"a": 3, "b": 2, "c": 0}, False: {"a": 3, "b": 3, "c": 1}}[present]
+case = text.split()[-1]
+if repeat <= passes[case]:
+    pathlib.Path("done.txt").write_text("x")
+r = {"ok": True, "cost_usd": 1.0 if present else 1.4,
+     "duration_ms": 0 if present else 180000}
+pathlib.Path(os.environ["BENCH_RESULT"]).write_text(json.dumps(r))
+"""
+OMITTING_STANDIN = """
+pathlib.Path("done.txt").write_text("x")
+pathlib.Path(os.environ["BENCH_RESULT"]).write_text(json.dumps({"ok": True}))
+"""
+
+
+def ablation_cases(bench_case, tmp_path, names):
+    d = tmp_path / "cases"
+    d.mkdir()
+    for n, name in enumerate(names, 1):
+        (d / f"ticket-{n}.md").write_text(f"# case\n\n{name}\n")
+        (d / f"ticket-{n}.json").write_text(
+            json.dumps(dict(bench_case, ticket=f"ticket-{n}.md", issue=n))
+        )
+    return d
+
+
+def source_with(tmp_path, content="from source\n", path=ABLATE_PATH):
+    root = tmp_path / "src"
+    (root / path).mkdir(parents=True)
+    (root / path / "SKILL.md").write_text(content)
+    return root
+
+
+def forbid_live(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("a live entry was entered")
+
+    monkeypatch.setattr(bench, "baseline_standin", boom)
+    monkeypatch.setattr(bench, "live_review", boom)
+
+
+def ablate_main(tmp_path, cases, command, root, *extra, path=ABLATE_PATH, **kw):
+    return bench.main(
+        ["--replay", "--ablate", path, "--out", str(tmp_path / "o"), *extra],
+        cases_dir=cases,
+        harness_command=command,
+        copy_root=root,
+        run_agent=bench.recorded_review(PASS_ANSWER),
+        step_env=KEY_ENV,
+        version_fn=lambda: "2.1.319",
+        **kw,
+    )
+
+
+def test_ablation_fixture_prints_both_arms_and_the_difference(
+    bench_case, tmp_path, capsys, monkeypatch
+):
+    forbid_live(monkeypatch)
+    cases = ablation_cases(bench_case, tmp_path, ["a", "b", "c"])
+    code = ablate_main(
+        tmp_path, cases, standin(tmp_path, ABLATE_STANDIN), source_with(tmp_path)
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    lines = out.splitlines()
+    assert "not comparable" in lines[0]
+    assert out.count("Setup claude-code-sonnet") == 1
+    assert out.count("Review model sonnet") == 1
+    assert out.count("Owner steps") == 1
+    assert "rank" not in out
+    assert "Bench: average pass rate 5 of 9 (56%), pass^3 1 of 3 cases" in lines
+    assert "Bench: average pass rate 7 of 9 (78%), pass^3 2 of 3 cases" in lines
+    assert (
+        lines.count("Bench: average pass rate 5 of 9 (56%), pass^3 1 of 3 cases") == 1
+    )
+    assert out.count(": passed ") == 6
+    assert lines[-1] == (
+        f"ablation {ABLATE_PATH}: pass 5/9 → 7/9, pass^3 1/3 → 2/3, "
+        "median cost +$0.40, median runtime +3m"
+    )
+    rows = [
+        json.loads(l)
+        for l in (tmp_path / "o" / "ledger.jsonl").read_text().splitlines()
+    ]
+    assert [r["arm"] for r in rows] == ["with"] * 9 + ["without"] * 9
+    assert {r["path"] for r in rows} == {ABLATE_PATH}
+    assert {r["setup_id"] for r in rows} == {"claude-code-sonnet"}
+    assert {r["schema"] for r in rows} == {1}
+    for arm in ("with", "without"):
+        mine = [r for r in rows if r["arm"] == arm]
+        assert [r["repeat"] for r in mine] == [1, 2, 3] * 3
+        assert {r["review_cost_usd"] for r in mine} == {0.0}
+        assert {r["client_build_cost_usd"] for r in mine} == {
+            1.0 if arm == "with" else 1.4
+        }
+        assert {r["client_duration_ms"] for r in mine} == {
+            0 if arm == "with" else 180000
+        }
+        assert {r["review_model"] for r in mine} == {"sonnet"}
+    assert [r["outcome"] for r in rows[:9]].count("pass") == 5
+    assert [r["outcome"] for r in rows[9:]].count("pass") == 7
+
+
+def test_ablation_stand_in_sees_the_path_only_on_the_with_arm(
+    bench_case, tmp_path, monkeypatch
+):
+    forbid_live(monkeypatch)
+    cases = ablation_cases(bench_case, tmp_path, ["a"])
+    seen = tmp_path / "seen.txt"
+    script = (
+        f"""
+open({str(seen)!r}, "a").write(
+    os.environ["BENCH_REPEAT"] + str(pathlib.Path("skills/probe/SKILL.md").exists()) + "\\n")
+"""
+        + OMITTING_STANDIN
+    )
+    assert (
+        ablate_main(tmp_path, cases, standin(tmp_path, script), source_with(tmp_path))
+        == 0
+    )
+    assert seen.read_text().split() == ["1True", "2True", "3True"] + [
+        "1False",
+        "2False",
+        "3False",
+    ]
+
+
+def start_clone(bench_case, tmp_path, path=ABLATE_PATH, content=None):
+    """A scratch clone of the fixture start commit, with `path` committed first when
+    `content` is given."""
+    repo = Path(bench_case["repo"])
+    if content is not None:
+        (repo / path).mkdir(parents=True)
+        (repo / path / "SKILL.md").write_text(content)
+        git("add", "-A", cwd=repo)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "s", cwd=repo)
+    return bench.scratch_clone(str(repo), git("rev-parse", "HEAD", cwd=repo), SOURCE)
+
+
+def test_prepare_arm_keeps_the_start_commits_bytes(bench_case, tmp_path):
+    root = source_with(tmp_path, "from source\n")
+    clone = start_clone(bench_case, tmp_path, content="from start\n")
+    bench.prepare_arm(clone, ABLATE_PATH, "with", root)
+    assert (clone / ABLATE_PATH / "SKILL.md").read_text() == "from start\n"
+    bench.prepare_arm(clone, ABLATE_PATH, "without", root)
+    assert not (clone / ABLATE_PATH).exists()
+
+
+def test_prepare_arm_fills_the_gap_from_the_source(bench_case, tmp_path):
+    root = source_with(tmp_path, "from source\n")
+    (root / ABLATE_PATH / "link").symlink_to("SKILL.md")
+    clone = start_clone(bench_case, tmp_path)
+    bench.prepare_arm(clone, ABLATE_PATH, "with", root)
+    assert (clone / ABLATE_PATH / "SKILL.md").read_text() == "from source\n"
+    assert (clone / ABLATE_PATH / "link").is_symlink()
+    bench.prepare_arm(clone, ABLATE_PATH, "without", root)
+    assert not (clone / ABLATE_PATH).exists()
+
+
+def test_prepare_arm_file_path_is_a_file(bench_case, tmp_path):
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "RULES.md").write_text("rules\n")
+    clone = start_clone(bench_case, tmp_path)
+    bench.prepare_arm(clone, "RULES.md", "with", root)
+    assert (clone / "RULES.md").read_text() == "rules\n"
+    bench.prepare_arm(clone, "RULES.md", "without", root)
+    assert not (clone / "RULES.md").exists()
+
+
+def refused_before_clone(bench_case, tmp_path, monkeypatch, root, path, capsys):
+    forbid_live(monkeypatch)
+    cases = ablation_cases(bench_case, tmp_path, ["a"])
+    marker = tmp_path / "ran.txt"
+    command = standin(tmp_path, f"open({str(marker)!r}, 'w').write('x')\n")
+
+    def no_clone(*a, **k):
+        raise AssertionError("cloned")
+
+    monkeypatch.setattr(bench, "scratch_clone", no_clone)
+    code = ablate_main(tmp_path, cases, command, root, path=path)
+    err = capsys.readouterr().err
+    assert code == 2 and not marker.exists()
+    assert not (tmp_path / "o" / "ledger.jsonl").exists()
+    return err
+
+
+def test_ablation_path_in_neither_tree_exits_2(
+    bench_case, tmp_path, monkeypatch, capsys
+):
+    root = tmp_path / "src"
+    root.mkdir()
+    err = refused_before_clone(
+        bench_case, tmp_path, monkeypatch, root, ABLATE_PATH, capsys
+    )
+    assert err.count("\n") == 1 and "neither" in err
+
+
+@pytest.mark.parametrize(
+    "path", ["/abs", "a//b", "a/./b", "a/../b", "../a", "a/", ".", ""]
+)
+def test_ablation_unsafe_path_exits_2(bench_case, tmp_path, monkeypatch, capsys, path):
+    refused_before_clone(
+        bench_case, tmp_path, monkeypatch, source_with(tmp_path), path, capsys
+    )
+
+
+def test_ablation_symlink_in_source_exits_2(bench_case, tmp_path, monkeypatch, capsys):
+    root = source_with(tmp_path)
+    (root / "link").symlink_to(ABLATE_PATH)
+    err = refused_before_clone(bench_case, tmp_path, monkeypatch, root, "link", capsys)
+    assert "symlink" in err
+
+
+def test_ablation_symlink_in_start_commit_exits_2(
+    bench_case, tmp_path, monkeypatch, capsys
+):
+    repo = Path(bench_case["repo"])
+    (repo / "link").symlink_to("README")
+    git("add", "-A", cwd=repo)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "l", cwd=repo)
+    bench_case["start_commit"] = git("rev-parse", "HEAD", cwd=repo)
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "link").write_text("x")
+    err = refused_before_clone(bench_case, tmp_path, monkeypatch, root, "link", capsys)
+    assert "symlink" in err
+
+
+def row(outcome, cost, review, duration):
+    return {
+        "outcome": outcome,
+        "client_build_cost_usd": cost,
+        "review_cost_usd": review,
+        "client_duration_ms": duration,
+    }
+
+
+def arm(cost, duration):
+    return [("a", [row("pass", cost, 0.0, duration)])]
+
+
+def test_difference_omits_only_the_missing_figure():
+    both = bench.ablation_difference("p", arm(1.0, 0), arm(1.4, 60000), 1)
+    assert both.endswith("median cost +$0.40, median runtime +1m")
+    no_time = bench.ablation_difference("p", arm(1.0, None), arm(1.4, 5), 1)
+    assert no_time.endswith(
+        "median cost +$0.40, median runtime omitted "
+        "(an arm has no client-reported duration)"
+    )
+    no_cost = bench.ablation_difference("p", arm(None, 0), arm(1.4, 90000), 1)
+    assert no_cost.endswith(
+        "median cost omitted (an arm has no client-reported cost), median runtime +90s"
+    )
+
+
+def test_difference_zero_counts_and_signs():
+    line = bench.ablation_difference("p", arm(0.0, 0), arm(0.0, 0), 1)
+    assert line.endswith("median cost +$0.00, median runtime +0m")
+    line = bench.ablation_difference("p", arm(1.4, 180000), arm(1.0, 90000), 1)
+    assert line.endswith("median cost -$0.40, median runtime -90s")
+
+
+def test_difference_leaves_out_runs_without_the_figure():
+    with_arm = [("a", [row("pass", None, 0.0, 0), row("pass", 1.0, 0.0, None)])]
+    line = bench.ablation_difference("p", with_arm, arm(2.0, 60000), 2)
+    assert line.endswith("median cost +$1.00, median runtime +1m")
+
+
+def test_ablation_omitting_stand_in_prints_omissions(
+    bench_case, tmp_path, capsys, monkeypatch
+):
+    forbid_live(monkeypatch)
+    cases = ablation_cases(bench_case, tmp_path, ["a"])
+    code = ablate_main(
+        tmp_path, cases, standin(tmp_path, OMITTING_STANDIN), source_with(tmp_path)
+    )
+    assert code == 0
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        f"ablation {ABLATE_PATH}: pass 3/3 → 3/3, pass^3 1/1 → 1/1, "
+        "median cost omitted (an arm has no client-reported cost), "
+        "median runtime omitted (an arm has no client-reported duration)"
+    )
+
+
+def test_ablation_arms_that_differ_are_refused():
+    a = [("x", [row("pass", 1, 0, 1)] * 3)]
+    for other in ([("y", [row("pass", 1, 0, 1)] * 3)], [("x", [row("pass", 1, 0, 1)])]):
+        with pytest.raises(bench.Refused):
+            bench.ablation_report("id", "p", a, other, 3)
+
+
+def test_ablation_ledger_refusal_prints_no_difference(
+    bench_case, tmp_path, capsys, monkeypatch
+):
+    forbid_live(monkeypatch)
+    cases = ablation_cases(bench_case, tmp_path, ["a"])
+    code = ablate_main(
+        tmp_path,
+        cases,
+        standin(tmp_path, OMITTING_STANDIN),
+        source_with(tmp_path),
+        "--monthly-cap-usd",
+        "10",
+    )
+    cap = capsys.readouterr()
+    assert code == 1
+    assert "the ledger refuses" in cap.err and "ablation" not in cap.out
+
+
+def test_ablation_with_planted_refuses_before_clone(
+    bench_case, tmp_path, monkeypatch, capsys
+):
+    def no_clone(*a, **k):
+        raise AssertionError("cloned")
+
+    monkeypatch.setattr(bench, "scratch_clone", no_clone)
+    for flag in ("--replay-planted", "--check-planted"):
+        code = bench.main(
+            [flag, "--ablate", ABLATE_PATH, "--out", str(tmp_path / "o")],
+            cases_dir=tmp_path,
+            step_env=KEY_ENV,
+            version_fn=lambda: "2.1.319",
+        )
+        err = capsys.readouterr().err
+        assert code == 2 and "does not invoke the harness" in err
+
+
+def test_ablation_live_refusals_hold_before_clone(
+    bench_case, tmp_path, monkeypatch, capsys
+):
+    def no_clone(*a, **k):
+        raise AssertionError("cloned")
+
+    monkeypatch.setattr(bench, "scratch_clone", no_clone)
+    cases = ablation_cases(bench_case, tmp_path, ["a"])
+    for env, version in (({}, "2.1.319"), (KEY_ENV, "1.0.0")):
+        code = bench.main(
+            ["--replay", "--ablate", ABLATE_PATH, "--out", str(tmp_path / "o")],
+            cases_dir=cases,
+            step_env=env,
+            version_fn=lambda v=version: v,
+        )
+        assert code == 2 and "bench: refused" in capsys.readouterr().err
+
+
+def test_ablation_review_model_applies_to_both_arms(
+    bench_case, tmp_path, capsys, monkeypatch
+):
+    forbid_live(monkeypatch)
+    cases = ablation_cases(bench_case, tmp_path, ["a"])
+    ablate_main(
+        tmp_path,
+        cases,
+        standin(tmp_path, OMITTING_STANDIN),
+        source_with(tmp_path),
+        "--review-model",
+        "opus",
+    )
+    rows = [
+        json.loads(l)
+        for l in (tmp_path / "o" / "ledger.jsonl").read_text().splitlines()
+    ]
+    assert {r["setup_id"] for r in rows} == {"claude-code-sonnet-review-opus"}
+    assert {r["review_model"] for r in rows} == {"opus"}
+
+
+def test_replay_without_the_flag_prints_no_difference(bench_case, tmp_path, capsys):
+    cases = fake_cases(bench_case, tmp_path)
+    replay_main(
+        tmp_path,
+        cases,
+        standin(tmp_path, GOOD),
+        run_agent=agent(PASS_ANSWER),
+        step_env=KEY_ENV,
+        version_fn=lambda: "2.1.319",
+    )
+    assert "ablation" not in capsys.readouterr().out
