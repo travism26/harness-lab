@@ -1,6 +1,8 @@
 """Which Ticket the factory starts, and the job that adds `factory:start`.
 
 `pick` is pure: it reads issues the caller already has and does not call GitHub.
+A Ticket with an open pull request on its `factory/issue-N` branch is not
+eligible, and a `Retry:` does not add `factory:start` to it.
 The workflow (`.github/workflows/picker.yml`) reads with the workflow token and
 mints the App token only when the decision is to add `factory:start` or to drop
 a lock that a closed Ticket still holds. It does not call factory-preflight.
@@ -28,6 +30,7 @@ from factory.ticket import (
     PROGRESS_LABELS,
     RUN_LOCAL_LABEL,
     START_LABEL,
+    branch_for,
 )
 
 APPROVAL_LABELS = ("owner:implement", "ready-for-implementation")
@@ -45,12 +48,16 @@ class Blocker:
 
 @dataclass(frozen=True)
 class Candidate:
+    """An issue the picker reads. `open_pr` is the open pull request in this
+    repository whose head is the issue's `factory/issue-N` branch."""
+
     number: int
     state: str = "OPEN"
     labels: tuple[str, ...] = ()
     blockers: tuple[Blocker, ...] = ()
     parent: int | None = None
     sub_issues: tuple[int, ...] = ()
+    open_pr: int | None = None
 
 
 @dataclass(frozen=True)
@@ -88,7 +95,11 @@ def _open_blocker(issue: Candidate) -> bool:
 
 
 def _already_started(issue: Candidate) -> bool:
-    return _has(issue.labels, PROGRESS_LABELS) or START_LABEL in issue.labels
+    return (
+        _has(issue.labels, PROGRESS_LABELS)
+        or START_LABEL in issue.labels
+        or issue.open_pr is not None
+    )
 
 
 def _parked(labels: Sequence[str]) -> bool:
@@ -144,7 +155,7 @@ def _names(item: dict) -> tuple[str, ...]:
     )
 
 
-def _candidate(item: dict) -> Candidate:
+def _candidate(item: dict, open_prs: dict[str, int]) -> Candidate:
     parent = item.get("parent") or {}
     blockers = (item.get("blockedBy") or {}).get("nodes") or []
     children = (item.get("subIssues") or {}).get("nodes") or []
@@ -157,11 +168,26 @@ def _candidate(item: dict) -> Candidate:
         ),
         parent=int(parent["number"]) if parent.get("number") else None,
         sub_issues=tuple(int(node["number"]) for node in children),
+        open_pr=open_prs.get(branch_for(int(item["number"]))),
     )
 
 
+def open_prs_by_branch(heads: Sequence[dict]) -> dict[str, int]:
+    """Head branch to pull request number. A fork's pull request is left out:
+    anyone can name a fork branch `factory/issue-N`."""
+    return {
+        head["headRefName"]: int(head["number"])
+        for head in heads
+        if not head["isCrossRepository"]
+    }
+
+
 def load_open(gh: GitHub, repo: str) -> list[Candidate]:
-    """Open approved issues, their children, and any open issue holding the lock."""
+    """Open approved issues, their children, and any open issue holding the lock.
+
+    Each one knows the open pull request on its factory branch, if there is one.
+    """
+    open_prs = open_prs_by_branch(gh.open_pr_heads(repo))
     numbers: set[int] = set()
     for label in (*APPROVAL_LABELS, *LOCK_LABELS):
         try:
@@ -179,7 +205,7 @@ def load_open(gh: GitHub, repo: str) -> list[Candidate]:
     for number in extra:
         if number not in viewed:
             viewed[number] = gh.issue_fields(repo, number, VIEW)
-    return [_candidate(item) for item in viewed.values()]
+    return [_candidate(item, open_prs) for item in viewed.values()]
 
 
 def _post(gh: GitHub, repo: str, number: int, body: str) -> None:
@@ -259,7 +285,7 @@ def decide(
     if event == "workflow_dispatch":
         number = int(spec)
         item = gh.issue_fields(repo, number, VIEW)
-        target = _candidate(item)
+        target = _candidate(item, {})
         if not approved(target):
             return _plan(Choice(None, "no approval"), comment_issue=number)
         return _plan(pick(load_open(gh, repo)), comment_issue=number)
@@ -311,7 +337,8 @@ def apply_plan(gh: GitHub, repo: str, plan: dict) -> int:
 
 
 def retry_issue(gh: GitHub, repo: str, issue: int, body: str) -> int:
-    """Clear factory:failed and factory:run-local. Add factory:start only when the lock is free."""
+    """Clear factory:failed and factory:run-local. Add factory:start only when the
+    Ticket has no open factory pull request and the lock is free."""
     lines = (body or "").splitlines()
     if not lines or not lines[0].startswith(RETRY_PREFIX):
         print("not a Retry: nothing to do")
@@ -324,6 +351,18 @@ def retry_issue(gh: GitHub, repo: str, issue: int, body: str) -> int:
     )
     if stale:
         gh.remove_labels(repo, issue, stale)
+    open_pr = open_prs_by_branch(gh.open_pr_heads(repo)).get(branch_for(issue))
+    if open_pr is not None:
+        _post(
+            gh,
+            repo,
+            issue,
+            f"Pull request #{open_pr} is open for this Ticket, so `factory:start` "
+            "was not added. Merge or close it first.\n",
+        )
+        print(f"retry cleared factory:failed; pull request #{open_pr} is open")
+        _record_retry(gh, repo, issue)
+        return 0
     if hasattr(gh, "issue_fields") and lock_held(load_open(gh, repo)):
         _post(
             gh,

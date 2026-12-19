@@ -65,10 +65,32 @@ def test_a_run_local_ticket_is_skipped():
     assert pick([hand]).issue is None
 
 
+def _head(number, branch, fork=False):
+    """One open pull request, as `gh pr list` gives it."""
+    return {"number": number, "headRefName": branch, "isCrossRepository": fork}
+
+
+def test_a_child_with_an_open_pull_request_is_not_selected():
+    spec = _spec(348, (349, 350))
+    assert pick([spec, _child(349, 348), _child(350, 348)]).issue == 349
+    waiting = Candidate(349, labels=("ready-for-agent",), parent=348, open_pr=353)
+    choice = pick([spec, waiting, _child(350, 348)])
+    assert choice.issue == 350
+    assert choice.reason == "selected"
+
+
+def test_a_hand_ticket_with_an_open_pull_request_is_not_selected():
+    assert pick([_issue(8, labels=("owner:implement",))]).issue == 8
+    choice = pick([Candidate(8, labels=("owner:implement",), open_pr=9)])
+    assert choice.issue is None
+    assert choice.reason == "none eligible"
+
+
 class _RetryGitHub:
-    def __init__(self, labels):
+    def __init__(self, labels, heads=()):
         self.names = list(labels)
-        self.removed, self.added = [], []
+        self.heads = list(heads)
+        self.removed, self.added, self.posted = [], [], []
 
     def issue(self, repo, number):
         return {"labels": [{"name": name} for name in self.names]}
@@ -85,10 +107,14 @@ class _RetryGitHub:
     def create_issue(self, repo, title, body_file, labels):
         return 1
 
+    def open_pr_heads(self, repo):
+        return self.heads
+
     def pr_comments(self, repo, number):
         return []
 
     def comment(self, repo, number, path):
+        self.posted.append((number, path.read_text()))
         return 1
 
 
@@ -97,6 +123,19 @@ def test_retry_clears_run_local_and_adds_start():
     assert retry_issue(gh, "o/r", 7, "Retry: the body is in scope now\n") == 0
     assert gh.removed == ["factory:run-local"]
     assert gh.added == ["factory:start"]
+
+
+def test_retry_with_an_open_pull_request_clears_failed_and_does_not_add_start():
+    gh = _RetryGitHub(
+        ["factory:failed", "ready-for-agent"],
+        heads=[_head(353, "factory/issue-349")],
+    )
+    assert retry_issue(gh, "o/r", 349, "Retry: the branch is still there\n") == 0
+    assert gh.removed == ["factory:failed"]
+    assert gh.added == []
+    said = [body for number, body in gh.posted if number == 349]
+    assert len(said) == 1
+    assert "#353" in said[0]
 
 
 def test_a_blocked_child_with_ready_for_agent_is_not_selected():
@@ -217,8 +256,9 @@ def _view(number, state, labels, parent=None, sub_issues=(), blockers=()):
 class _Board:
     """Issues the caller already has. `decide` reads them; nothing calls GitHub."""
 
-    def __init__(self, issues):
+    def __init__(self, issues, heads=()):
         self.issues = {item["number"]: item for item in issues}
+        self.heads = list(heads)
 
     def open_issues_labelled(self, repo, label):
         found = []
@@ -230,6 +270,9 @@ class _Board:
 
     def issue_fields(self, repo, number, fields):
         return self.issues[number]
+
+    def open_pr_heads(self, repo):
+        return self.heads
 
 
 def _family():
@@ -275,3 +318,42 @@ def test_closing_without_a_lock_starts_the_unblocked_ticket_unless_the_lock_is_h
     assert held["start"] is None
     assert held["reason"] == "lock held"
     assert held["drop_lock"] is False
+
+
+def _approved_348(heads):
+    """Approved Spec 348 and its one ready Ticket, 349, with no lock label."""
+    spec = _view(
+        348,
+        "OPEN",
+        ("owner:implement", "builder:spec-ready"),
+        sub_issues=(349,),
+    )
+    ticket = _view(349, "OPEN", ("ready-for-agent",), parent=348)
+    return decide(
+        _Board([spec, ticket], heads),
+        "o/r",
+        event="issues",
+        action="labeled",
+        label="owner:implement",
+        issue=348,
+        spec="",
+        issue_labels=("owner:implement", "builder:spec-ready"),
+    )
+
+
+def test_a_ticket_whose_factory_pull_request_is_open_does_not_start():
+    plan = _approved_348([_head(353, "factory/issue-349")])
+    assert plan["start"] is None
+    assert plan["reason"] == "none eligible"
+
+
+def test_a_fork_pull_request_on_the_same_branch_name_does_not_park_the_ticket():
+    plan = _approved_348([_head(353, "factory/issue-349", fork=True)])
+    assert plan["start"] == 349
+    assert plan["reason"] == "selected"
+
+
+def test_an_open_pull_request_on_another_branch_does_not_park_the_ticket():
+    plan = _approved_348([_head(353, "docs-secrets-to-svid-explainer")])
+    assert plan["start"] == 349
+    assert plan["reason"] == "selected"

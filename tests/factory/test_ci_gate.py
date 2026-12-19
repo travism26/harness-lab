@@ -823,3 +823,112 @@ def test_apply_a_failing_signal_write_changes_nothing_else(tmp_path):
     ns = argparse.Namespace(out=str(out), app_slug="travism26-factory")
     assert ci_gate.apply(ns, gh) == 0
     assert gh.added == ["factory:rework", "factory:rework-1"] and gh.posted
+
+
+class _Board(FakeGitHub):
+    """Issues and open pull requests. A later read sees what an earlier write left."""
+
+    def __init__(self, pr, issues, heads):
+        super().__init__(pr, comments=[_pass()])
+        self.issues = {item["number"]: item for item in issues}
+        self.heads = list(heads)
+        self.labelled, self.unlabelled = [], []
+
+    def issue(self, repo, number):
+        return self.issues[number]
+
+    def issue_fields(self, repo, number, fields):
+        return self.issues[number]
+
+    def open_issues_labelled(self, repo, label):
+        return [
+            number
+            for number, item in self.issues.items()
+            if item["state"] == "OPEN"
+            and label in [row["name"] for row in item["labels"]]
+        ]
+
+    def open_pr_heads(self, repo):
+        return self.heads
+
+    def add_labels(self, repo, number, labels):
+        self.labelled += [(number, label) for label in labels]
+        self.issues[number]["labels"] += [{"name": label} for label in labels]
+
+    def remove_labels(self, repo, number, labels):
+        self.unlabelled += [(number, label) for label in labels]
+        self.issues[number]["labels"] = [
+            row for row in self.issues[number]["labels"] if row["name"] not in labels
+        ]
+
+
+def _view(number, labels, parent=None, sub_issues=()):
+    """One open issue, as `gh issue view` gives it."""
+    return {
+        "number": number,
+        "state": "OPEN",
+        "labels": [{"name": name} for name in labels],
+        "parent": {"number": parent} if parent else None,
+        "subIssues": {"nodes": [{"number": n} for n in sub_issues]},
+        "blockedBy": {"nodes": []},
+    }
+
+
+def _green_ci_on_349(tmp_path, siblings=()):
+    """Review PASS and green CI on draft PR 353 for Ticket 349, which holds the lock.
+
+    349 is a child of approved Spec 348. `siblings` are more ready children.
+    """
+    import argparse
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "event.json").write_text(
+        json.dumps(
+            {
+                "conclusion": "success",
+                "event": "pull_request",
+                "head_branch": "factory/issue-349",
+                "head_sha": SHA,
+                "head_repo": REPO,
+                "repo": REPO,
+                "run_id": RUN,
+                "run_url": "https://example.test/run",
+                "failed_jobs": [],
+            }
+        )
+    )
+    spec = _view(
+        348,
+        ("owner:implement", "builder:spec-ready"),
+        sub_issues=(349, *siblings),
+    )
+    ticket = _view(349, ("ready-for-agent", "factory:in-progress"), parent=348)
+    others = [_view(n, ("ready-for-agent",), parent=348) for n in siblings]
+    gh = _Board(
+        {**_pr(), "number": 353, "body": "Closes #349\n"},
+        [spec, ticket, *others],
+        [
+            {
+                "number": 353,
+                "headRefName": "factory/issue-349",
+                "isCrossRepository": False,
+            }
+        ],
+    )
+    ns = argparse.Namespace(out=str(out), app_slug="travism26-factory")
+    assert ci_gate.apply(ns, gh) == 0
+    return gh
+
+
+def test_a_green_settle_does_not_start_the_ticket_whose_pull_request_is_open(tmp_path):
+    gh = _green_ci_on_349(tmp_path)
+    assert gh.unlabelled == [(349, "factory:in-progress")]
+    assert (349, "The lock is off. [Run](https://example.test/run)\n") in gh.posted
+    assert gh.labelled == []
+
+
+def test_a_green_settle_starts_the_next_ticket_and_not_the_settled_one(tmp_path):
+    gh = _green_ci_on_349(tmp_path, siblings=(350,))
+    assert gh.unlabelled == [(349, "factory:in-progress")]
+    assert gh.labelled == [(350, "factory:start")]

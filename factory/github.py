@@ -182,6 +182,24 @@ class GitHub:
         )
         return json.loads(out)
 
+    def open_pr_heads(self, repo: str) -> list[dict]:
+        """Every open pull request: its number, its head branch, and whether it is from a fork."""
+        out = self._gh(
+            [
+                "pr",
+                "list",
+                "-R",
+                repo,
+                "--state",
+                "open",
+                "--limit",
+                "1000",
+                "--json",
+                "number,headRefName,isCrossRepository",
+            ]
+        )
+        return json.loads(out)
+
     def pull_head_repo(self, repo: str, number: int) -> str:
         return self._gh(
             ["api", f"repos/{repo}/pulls/{number}", "--jq", ".head.repo.full_name"]

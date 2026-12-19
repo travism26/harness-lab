@@ -39,6 +39,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
     steps:
       - name: Check out the factory (default branch)
         uses: actions/checkout@v7
