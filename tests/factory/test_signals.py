@@ -124,6 +124,9 @@ class FakeGitHub(_Gh):
     def open_issues_labelled(self, repo, label):
         return [900] if label == "factory:signals" else []
 
+    def open_pr_heads(self, repo):
+        return []
+
 
 def _args(tmp_path, **kw):
     base = {
