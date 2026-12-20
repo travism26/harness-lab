@@ -2,7 +2,8 @@
 #
 # The first line must start with `Retry:`, and the sender must be the repository
 # owner. The App token clears `factory:failed`. It adds `factory:start` only when
-# the lock is free. The workflow token is not the token that adds that label.
+# the Ticket has no open pull request on its `factory/issue-N` branch and the lock
+# is free. The workflow token is not the token that adds that label.
 
 name: Retry
 

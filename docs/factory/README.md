@@ -17,7 +17,8 @@ fails with a message naming what is missing. It never goes green without doing a
 1. The owner adds `owner:implement` to a Spec, or to a hand-written Ticket that has no
    `builder:spec-ready` label and no sub-issues. The factory App adds `factory:start` to one
    eligible Ticket: open, `ready-for-agent` when it is a child of a Spec, no open blocker, not
-   `factory:failed`, not `factory:run-local`, and not already started. The lowest issue number wins, across every approved
+   `factory:failed`, not `factory:run-local`, no open pull request on its `factory/issue-N`
+   branch, and not already started. The lowest issue number wins, across every approved
    Spec. The factory does not build the Spec. A Ticket with no
    `project:` label is factory-root work, scored by the Lab check (`./check`).
    A Project Ticket is unchanged: it also carries one `project:<name>` label. The label names the
@@ -662,7 +663,7 @@ The workflows pin the Claude Code version in `CLAUDE_CODE_VERSION` at the top of
 | A comment says the factory did not start the Ticket | Read the reason. For "one Ticket at a time", finish or close the other Ticket. For "switch rule", switch to `openrouter`. The next lock release can start this Ticket again. |
 | A comment says the factory stopped, and the Ticket has `factory:run-local` | The body or the diff names a path the factory cannot edit. Copy the fenced prompt into Claude Code on a checkout of main. To ask the factory again, change the Ticket so it no longer names those paths, then comment `Retry:`. |
 | A comment says the factory run failed | Open the run. A new Project whose `check` was missing looks like this; the comment quotes why. A `check` that merely failed does not: the draft is published, and the Run record says `check: fail`. The Ticket has lost `factory:in-progress` and carries `factory:failed`. Comment `Retry:` to ask again. |
-| A factory PR is closed without merging | Closing the PR removes `factory:rework`. The lock stays on the Ticket until the Ticket closes. Closing the Ticket runs the picker. A lock still on that Ticket is dropped. The picker starts any Ticket the close unblocked when the lock is free. |
+| A factory PR is closed without merging | Closing the PR removes `factory:rework`. A lock still on the Ticket stays until the Ticket closes. A Ticket whose lock is already off, because Review passed and CI was green, is eligible again once the PR is closed. Closing the Ticket runs the picker. A lock still on that Ticket is dropped. The picker starts any Ticket the close unblocked when the lock is free. |
 | A factory draft's CI is red and no rework starts | Open the CI gate run. It ignores a PR that is not a draft, not opened by the factory App, or not on `factory/issue-<N>`, and it stops at the daily cap. A `timed_out` or `cancelled` CI run is not a failure. |
 | A comment says the factory did not start the research request | Read the reason, fix the request or wait for the other Ticket, then re-apply `owner:research`. |
 | A comment says the note failed its check | No PR was opened and `factory:in-progress` is gone. The comment lists what the check found. Change the request if that helps, then re-apply `owner:research`. |
