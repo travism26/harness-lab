@@ -12,7 +12,7 @@ Terms are in the [glossary](GLOSSARY.md). Every page the guide cites is in [sour
 
 ## Reading order
 
-None of these files exists yet. They will be in `projects/determinism-layers/`, and you read them in this order:
+These files are in `projects/determinism-layers/`. Read them in this order:
 
 1. [`layers/01-codebase-shape.md`](layers/01-codebase-shape.md)
 2. [`layers/02-static-analysis.md`](layers/02-static-analysis.md)
@@ -21,7 +21,7 @@ None of these files exists yet. They will be in `projects/determinism-layers/`, 
 5. [`layers/05-runtime.md`](layers/05-runtime.md)
 6. [`layers/06-feedback-loop.md`](layers/06-feedback-loop.md)
 7. [`layers/07-agent-judgment.md`](layers/07-agent-judgment.md)
-8. `checklist.md`, the ranked steps for an existing codebase
+8. [`checklist.md`](checklist.md), the ranked steps for an existing codebase
 
 ## Tags
 
@@ -37,7 +37,7 @@ Every claim on a layer page starts with one tag that says where the claim comes 
 
 ## What the proofs do not show
 
-Two proofs are planned, one in the Spring Sandbox and one in the TypeScript Sandbox. Each one will measure what a check can detect: which planted defects it catches, whether it reports anything on correct code, and how long it takes.
+Two proofs are planned as separate work and are not linked from this Project yet, one in the Spring Sandbox and one in the TypeScript Sandbox. Each one will measure what a check can detect: which planted defects it catches, whether it reports anything on correct code, and how long it takes.
 
 Neither proof will show that an agent produces better code because of a layer. That question needs a later experiment.
 
@@ -45,9 +45,11 @@ Neither proof will show that an agent produces better code because of a layer. T
 
 Implemented today:
 
-- The check. `./projects/determinism-layers/check`, run from the repo root, runs the tests, ruff and mypy, and then validates the guide's structure. The validator uses no network and no model.
+- The check. `./projects/determinism-layers/check`, run from the repo root, runs the tests, ruff and mypy, and then validates the guide's structure and the checklist's order. The validator uses no network and no model.
 - The sources. [sources.md](sources.md) lists each page with the date it was opened and how much of it was read.
+- The seven layer pages under `layers/`.
+- The [checklist](checklist.md): sixteen ranked steps. The check recomputes the ranking from effort and impact, so the order is arithmetic. The values are our inference.
 
-Not implemented: no layer page, checklist or proof exists.
+Not implemented: the two Sandbox proofs. They are separate work, and nothing here links to them yet.
 
 The check proves structure only. It can tell that a quote has a link, but not that the quote matches its source. A person has to check that.
