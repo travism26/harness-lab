@@ -74,7 +74,6 @@ def test_unknown_outcome_is_never_none(monkeypatch, capsys):
     code, out, _ = run(capsys, "--fixtures", str(KNOWN))
     assert code == 0
     assert "| unknown |" in out and "| none |" not in out
-    # unknown counts in neither bad nor none
     assert "| medium | 1 | 0 | 0 | 0 | 0 | 1 |" in out
 
 
