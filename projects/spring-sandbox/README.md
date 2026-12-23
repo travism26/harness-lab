@@ -78,3 +78,4 @@ Choices worth knowing before changing the build:
 - **Checkstyle is pinned to 12.3.1**, the newest release that runs on JDK 17. Releases from 13.0.0 need JDK 21.
 - **`projects/spring-sandbox/config/checkstyle/checkstyle.xml` is a trimmed rule set**, with every rule at error severity. The stock Google and Sun configurations report far more than a sandbox needs.
 - **Maven Central is the only registry**, for plugins as well as libraries (`projects/spring-sandbox/settings.gradle`).
+- **PIT mutation testing is measured, not part of `./check`**: see `projects/spring-sandbox/determinism-proof/README.md`. Its plugin jar comes from the Gradle Plugin Portal, the one exception to the line above.
