@@ -93,8 +93,6 @@ def check_checklist(root: Path) -> ChecklistReport:
     lines = text.splitlines()
     found = _table_rows(lines)
     if found is None:
-        # A checklist with no table at all is a stub; the guide's own tests
-        # write one. Its absence is not a header finding.
         return ChecklistReport((), 0)
     start, rows = found
     separator = lines[start] if start < len(lines) else ""
