@@ -1,0 +1,14 @@
+[
+  {"number": 9401, "title": "Add docs note", "body": "", "state": "merged",
+   "created_at": "2026-03-01T00:00:00Z", "merged_at": "2026-03-02T00:00:00Z",
+   "files": ["docs/note.md"], "head_ref": "factory/issue-1", "author": "app/travism26-factory"},
+  {"number": 9402, "title": "Change the picker", "body": "", "state": "merged",
+   "created_at": "2026-03-03T00:00:00Z", "merged_at": "2026-03-04T00:00:00Z",
+   "files": ["factory/picker.py", "tests/factory/test_picker.py", "docs/a.md"], "factory": true},
+  {"number": 9403, "title": "Rework the claude runner", "body": "", "state": "merged",
+   "created_at": "2026-03-05T00:00:00Z", "merged_at": "2026-03-06T00:00:00Z",
+   "files": ["factory/claude.py"], "head_ref": "factory/issue-3", "author": "travism26"},
+  {"number": 9404, "title": "Fix the runner", "body": "Fixes #9403", "state": "merged",
+   "created_at": "2026-03-07T00:00:00Z", "merged_at": "2026-03-08T00:00:00Z",
+   "files": ["factory/claude.py"], "head_ref": "hand-fix", "author": "travism26"}
+]

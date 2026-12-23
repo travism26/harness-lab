@@ -1,0 +1,5 @@
+{
+  "9401": {"impact": 0, "verification": 0, "alignment": 1, "error_detection": 0, "rollback_cost": 0},
+  "9402": "{\"impact\": 1, \"verification\": 1, \"alignment\": 0, \"error_detection\": 1, \"rollback_cost\": 0}",
+  "9403": {"impact": 2, "verification": 1, "alignment": 0, "error_detection": 1, "rollback_cost": 1}
+}

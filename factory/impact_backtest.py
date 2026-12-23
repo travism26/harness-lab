@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from factory.github import GitHub, GitHubError
+from factory.github import GitHub, GitHubError, author
 from factory.impact import RULES_FILE, classify, load_rules
 from factory.record import TOKEN_RE
 
@@ -45,6 +45,9 @@ class PullRequest:
     merged_text: str | None
     open: bool
     paths: tuple[str, ...]
+    head_ref: str = ""
+    author: str = ""
+    factory: bool = False
 
 
 def _when(text: str) -> datetime:
@@ -62,6 +65,9 @@ def _pr(item: dict, state: str, paths: list[str]) -> PullRequest:
         merged_text=merged or None,
         open=state == "open",
         paths=tuple(paths),
+        head_ref=item.get("head_ref") or "",
+        author=item.get("author") or "",
+        factory=bool(item.get("factory", False)),
     )
 
 
@@ -120,7 +126,7 @@ def _live_list(gh: GitHub, repo: str, state: str) -> list[dict]:
             "--limit",
             PR_LIMIT,
             "--json",
-            "number,title,body,createdAt,mergedAt",
+            "number,title,body,createdAt,mergedAt,headRefName,author",
         ]
     )
     return json.loads(out)
@@ -135,6 +141,8 @@ def read_live(repo: str) -> tuple[list[PullRequest], list[str]]:
                 **item,
                 "created_at": item.get("createdAt"),
                 "merged_at": item.get("mergedAt"),
+                "head_ref": item.get("headRefName"),
+                "author": author(item),
             }
             merged = bool(item["merged_at"])
             if not merged and state != "open":
