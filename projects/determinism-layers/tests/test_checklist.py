@@ -56,3 +56,7 @@ def test_real_checklist_has_sixteen_rows() -> None:
     result = run(PROJECT)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip().endswith("16 checklist rows)")
+
+
+def test_checklist_header_without_table() -> None:
+    assert_only("checklist-notable", "checklist-header")

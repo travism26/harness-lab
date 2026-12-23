@@ -58,8 +58,7 @@ def score(row: Row) -> Fraction:
 
 
 def sort_key(row: Row) -> tuple[Fraction, int, str]:
-    layer = _layer_number(row.cells[1])
-    assert layer is not None
+    layer = _layer_number(row.cells[1]) or 0
     return (-score(row), layer, row.cells[2].lower())
 
 
@@ -93,7 +92,10 @@ def check_checklist(root: Path) -> ChecklistReport:
     lines = text.splitlines()
     found = _table_rows(lines)
     if found is None:
-        return ChecklistReport((), 0)
+        if all(not line.strip() or line.startswith("#") for line in lines):
+            return ChecklistReport((), 0)
+        message = "no checklist table found"
+        return ChecklistReport((_finding(1, "checklist-header", message),), 0)
     start, rows = found
     separator = lines[start] if start < len(lines) else ""
     if _split(lines[start - 1]) != HEADER or not _SEPARATOR.match(separator):
