@@ -4,7 +4,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from determinism_layers.guide import GuideError, check_guide
+from determinism_layers.checklist import check_checklist
+from determinism_layers.guide import CHECKLIST, GuideError, check_guide
 
 
 def main(argv: Sequence[str]) -> int:
@@ -17,18 +18,27 @@ def main(argv: Sequence[str]) -> int:
         return 2
     try:
         report = check_guide(folder)
+        findings = list(report.findings)
+        rows = None
+        if (folder / CHECKLIST).is_file():
+            checklist = check_checklist(folder)
+            findings.extend(checklist.findings)
+            rows = checklist.rows
     except GuideError as error:
         print(f"determinism-layers: {error}", file=sys.stderr)
         return 2
-    for finding in report.findings:
+    for finding in findings:
         where = (folder / finding.path).as_posix()
         print(
             f"{where}:{finding.line}: {finding.rule}: {finding.message}",
             file=sys.stderr,
         )
-    if report.findings:
+    if findings:
         return 1
-    print(f"determinism-layers: ok ({report.layers} layers, {report.sources} sources)")
+    counts = f"{report.layers} layers, {report.sources} sources"
+    if rows:
+        counts += f", {rows} checklist rows"
+    print(f"determinism-layers: ok ({counts})")
     return 0
 
 
