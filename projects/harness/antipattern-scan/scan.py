@@ -7,6 +7,7 @@ Standard library only; no network, no model.
 """
 import argparse
 import ast
+import bisect
 import json
 import os
 import re
@@ -94,8 +95,8 @@ def read_text(path):
         raise ScanError(f"cannot read {path}: {exc}")
 
 
-# A segment is (text, first source line of its literal).
 def _segments(node, assigns, listed, seen):
+    """Segments are (text, first source line of its literal)."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return [(node.value, node.lineno)]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
@@ -155,12 +156,22 @@ def scan_lines(lines, cats):
                 if exempt and exempt.search(line):
                     continue
                 for m in rx.finditer(line):
-                    found.append((m.start(), pi, m.group(0)))
+                    trig = "trigger" in m.re.groupindex
+                    found.append((m.start(), pi, m.group("trigger") if trig else m.group(0)))
             found.sort()
             if one:
                 found = found[:1]
             for col, _, txt in found:
                 yield ci, li, col, txt
+
+
+def _source_line(segs, seg_starts, at):
+    """Source line of the character at offset `at` in the joined segment text."""
+    si = bisect.bisect_right(seg_starts, at) - 1
+    while len(segs[si][0]) == 0 or seg_starts[si] + len(segs[si][0]) <= at:
+        si += 1
+    seg_text, seg_line = segs[si]
+    return seg_line + seg_text.count("\n", 0, at - seg_starts[si])
 
 
 def run_scan(root, inc, cats):
@@ -179,21 +190,19 @@ def run_scan(root, inc, cats):
             consts.append(f"{rel}:{name}")
             segs = segs_by_name[name]
             full = "".join(t for t, _ in segs)
-            owner = []  # segment index per character
-            for si, (t, _) in enumerate(segs):
-                owner += [si] * len(t)
             lines = full.split("\n")
             starts = []
             pos = 0
             for ln in lines:
                 starts.append(pos)
                 pos += len(ln) + 1
+            seg_starts = []
+            pos = 0
+            for t, _ in segs:
+                seg_starts.append(pos)
+                pos += len(t)
             for ci, li, col, txt in scan_lines(lines, cats):
-                at = starts[li] + col
-                si = owner[at]
-                seg_text, seg_line = segs[si]
-                seg_start = at - owner.index(si)
-                line = seg_line + seg_text.count("\n", 0, seg_start)
+                line = _source_line(segs, seg_starts, starts[li] + col)
                 hits.append((ci, rel, line, col, txt))
     hits.sort(key=lambda h: h[:4])
     return sorted(files), sorted(consts), hits

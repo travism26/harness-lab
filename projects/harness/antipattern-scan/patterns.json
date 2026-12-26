@@ -105,7 +105,7 @@
           "exempt_if_line": "[0-9${}]"
         },
         {
-          "regex": "\\b(?:do not|don['’]t|never|not to)\\s+(?:\\w+\\s+){0,2}?(?:tell|show|reveal|mention)\\b[^.\\n]*?\\b(?:budget|limit|timeout|timebox)",
+          "regex": "\\b(?:do not|don['’]t|never|not to)\\s+(?:\\w+\\s+){0,2}?(?:tell|show|reveal|mention)\\b[^.\\n]*?\\b(?P<trigger>budget|limit|timeout|timebox)",
           "reason": "A line that says not to tell the model its budget; no numeric exemption.",
           "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
         }
