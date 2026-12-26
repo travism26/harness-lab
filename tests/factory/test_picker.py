@@ -168,11 +168,55 @@ def test_a_child_whose_spec_lacks_owner_implement_is_not_selected():
     assert choice.reason == "no approval"
 
 
+def test_a_child_approved_only_through_its_spec_keeps_the_parent_spec():
+    spec = _spec(10, (11,))
+    child = _child(11, 10)
+    choice = pick([spec, child])
+    assert choice.issue == 11
+    assert choice.spec == 10
+    assert choice.reason == "selected"
+
+
 def test_a_hand_ticket_with_owner_implement_and_no_sub_issues_is_selected():
     hand = _issue(8, labels=("owner:implement",))
     choice = pick([hand])
     assert choice.issue == 8
     assert choice.spec is None
+
+
+def test_a_child_that_also_wears_owner_implement_keeps_its_parent_spec():
+    """A child and its Spec can both wear owner:implement. The picker still
+    selects the child through the Spec, and does not compare None with the
+    Spec number."""
+    spec = _spec(307, (308,))
+    child = _child(308, 307, labels=("ready-for-agent", "owner:implement"))
+    choice = pick([spec, child])
+    assert choice.issue == 308
+    assert choice.spec == 307
+    assert choice.reason == "selected"
+
+
+def test_owner_implement_on_a_child_does_not_hide_the_parent_spec_across_tickets():
+    spec_a = _spec(307, (308,))
+    spec_b = _spec(315, (321,))
+    child_a = _child(308, 307, labels=("ready-for-agent", "owner:implement"))
+    child_b = _child(321, 315, labels=("ready-for-agent", "owner:implement"))
+    hand = _issue(311, labels=("owner:implement", "ready-for-agent"))
+    parent_only = _spec(10, (12,))
+    choice = pick(
+        [
+            spec_a,
+            child_a,
+            spec_b,
+            child_b,
+            hand,
+            parent_only,
+            _child(12, 10),
+        ]
+    )
+    assert choice.issue == 12
+    assert choice.spec == 10
+    assert choice.reason == "selected"
 
 
 def test_two_eligible_children_of_one_spec_select_the_lower_number():

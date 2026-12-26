@@ -135,12 +135,13 @@ def pick(issues: Sequence[Candidate]) -> Choice:
     if not approved_issues:
         return Choice(None, "no approval")
     chosen: list[tuple[int, int | None]] = []
+    approved_specs = {issue.number for issue in approved_issues if is_spec(issue)}
     for issue in approved_issues:
         if is_spec(issue):
             for child in issues:
                 if child.parent == issue.number and eligible_child(child):
                     chosen.append((child.number, issue.number))
-        elif eligible_hand(issue):
+        elif issue.parent not in approved_specs and eligible_hand(issue):
             chosen.append((issue.number, None))
     if not chosen:
         return Choice(None, "none eligible")
