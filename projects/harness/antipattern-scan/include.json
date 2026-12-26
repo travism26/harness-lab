@@ -1,0 +1,11 @@
+{
+  "instruction_names": ["CLAUDE.md", "AGENTS.md"],
+  "claude_subdirs": ["skills", "commands", "agents"],
+  "prompt_constants": {
+    "factory/ticket.py": ["_CHECKOUT", "_BUILD", "_FACTORY_ROOT", "_BOOTSTRAP", "_SPEC", "_REWORK", "_DOOR"],
+    "factory/research.py": ["_PROMPT"],
+    "factory/review_pr.py": ["_PROMPT", "_CI_NOTE"],
+    "factory/check.py": ["PROMPT"]
+  },
+  "skip_dirs": [".git", ".venv", "node_modules", ".factory", "__pycache__"]
+}
