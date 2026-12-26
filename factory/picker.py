@@ -35,6 +35,7 @@ from factory.ticket import (
 
 APPROVAL_LABELS = ("owner:implement", "ready-for-implementation")
 SPEC_LABELS = ("builder:spec-ready", "spec:ready-for-review")
+START_LABELS = (*APPROVAL_LABELS, *SPEC_LABELS)
 READY_LABEL = "ready-for-agent"
 VIEW = "number,state,labels,parent,subIssues,blockedBy"
 RETRY_PREFIX = "Retry:"
@@ -87,7 +88,11 @@ def is_spec(issue: Candidate) -> bool:
 
 
 def approved(issue: Candidate) -> bool:
-    return _open(issue.state) and _has(issue.labels, APPROVAL_LABELS)
+    if not _open(issue.state):
+        return False
+    if is_spec(issue):
+        return _has(issue.labels, SPEC_LABELS) or _has(issue.labels, APPROVAL_LABELS)
+    return _has(issue.labels, APPROVAL_LABELS)
 
 
 def _open_blocker(issue: Candidate) -> bool:
@@ -135,12 +140,13 @@ def pick(issues: Sequence[Candidate]) -> Choice:
     if not approved_issues:
         return Choice(None, "no approval")
     chosen: list[tuple[int, int | None]] = []
+    approved_specs = {issue.number for issue in approved_issues if is_spec(issue)}
     for issue in approved_issues:
         if is_spec(issue):
             for child in issues:
                 if child.parent == issue.number and eligible_child(child):
                     chosen.append((child.number, issue.number))
-        elif eligible_hand(issue):
+        elif issue.parent not in approved_specs and eligible_hand(issue):
             chosen.append((issue.number, None))
     if not chosen:
         return Choice(None, "none eligible")
@@ -189,7 +195,7 @@ def load_open(gh: GitHub, repo: str) -> list[Candidate]:
     """
     open_prs = open_prs_by_branch(gh.open_pr_heads(repo))
     numbers: set[int] = set()
-    for label in (*APPROVAL_LABELS, *LOCK_LABELS):
+    for label in (*START_LABELS, *LOCK_LABELS):
         try:
             numbers.update(gh.open_issues_labelled(repo, label))
         except GitHubError:
@@ -289,10 +295,12 @@ def decide(
         if not approved(target):
             return _plan(Choice(None, "no approval"), comment_issue=number)
         return _plan(pick(load_open(gh, repo)), comment_issue=number)
+    if event == "push":
+        return _plan(pick(load_open(gh, repo)))
     issues = load_open(gh, repo)
     if label == READY_LABEL and not any(approved(item) for item in issues):
         return _plan(Choice(None, "no approval"))
-    comment_issue = issue if label in APPROVAL_LABELS else None
+    comment_issue = issue if label in START_LABELS else None
     choice = pick(issues)
     if choice.issue is None and label == READY_LABEL:
         comment_issue = None

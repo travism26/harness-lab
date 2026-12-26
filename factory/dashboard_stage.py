@@ -24,7 +24,7 @@ from factory.ticket import (
 )
 
 MIN_SAMPLES = 3
-APPROVAL_LABELS = ("ready-for-agent", "owner:implement")
+APPROVAL_LABELS = ("ready-for-agent", "owner:implement", "builder:spec-ready")
 STAGE_PRIORITY = {
     "first-pass Review": 0,
     "Implement drafts": 1,
@@ -130,7 +130,8 @@ def current_stage(events: Sequence[dict]) -> tuple[str, datetime] | None:
 def queue_wait_seconds(
     events: Sequence[dict], app_slug: str
 ) -> tuple[int, datetime] | None:
-    """Seconds from `ready-for-agent` or `owner:implement` to the bot's `factory:start`.
+    """Seconds from `ready-for-agent`, `builder:spec-ready`, or `owner:implement`
+    to the bot's `factory:start`.
 
     The approval is the latest of those labels at or before the start. A Ticket
     with no `factory:start` (older timelines, where the bot only removed

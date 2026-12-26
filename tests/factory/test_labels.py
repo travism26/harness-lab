@@ -232,7 +232,9 @@ def test_picker_closed_does_not_require_a_lock_label():
     assert "'in-progress'" not in closed
     assert "factory:start" not in closed
     assert "owner:implement" in condition
+    assert "builder:spec-ready" in condition
     assert "github.event.sender.login == github.repository_owner" in condition
+    assert "github.event_name == 'push'" in condition
 
 
 def test_factory_start_token_is_the_app_and_picker_skips_preflight():

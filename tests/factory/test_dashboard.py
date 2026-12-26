@@ -410,6 +410,13 @@ def test_queue_wait_uses_owner_implement_and_needs_factory_start():
     waited = dashboard.queue_wait_seconds(events, "travism26-factory")
     assert waited is not None
     assert waited[0] == 330
+    ready = [
+        _event("builder:spec-ready", "2026-12-08T10:00:00Z", OWNER),
+        _event("factory:start", start, BOT),
+    ]
+    waited_ready = dashboard.queue_wait_seconds(ready, "travism26-factory")
+    assert waited_ready is not None
+    assert waited_ready[0] == 330
     legacy = [
         _event("ready-for-factory", "2026-11-24T10:00:00Z", OWNER),
         _event("ready-for-factory", "2026-11-24T12:00:00Z", BOT, "unlabeled"),

@@ -1,5 +1,6 @@
-# Starts one eligible Ticket after the owner approves a Spec or a hand Ticket,
-# and when any issue closes, so a Ticket that close unblocked can start.
+# Starts one eligible Ticket when a Spec is ready, when the owner approves a
+# hand Ticket, when a child becomes ready-for-agent, when any issue closes,
+# and when main moves, so a Spec that was already ready is picked up.
 #
 # The factory App adds `factory:start`. This file reads with the workflow token
 # and mints the App token only when that label will be added, or when a closed
@@ -12,6 +13,8 @@ name: Picker
 on:
   issues:
     types: [labeled, closed]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       spec:
@@ -25,8 +28,17 @@ jobs:
   pick:
     if: >-
       github.event_name == 'workflow_dispatch'
+      || github.event_name == 'push'
       || (github.event.action == 'labeled'
           && github.event.label.name == 'owner:implement'
+          && github.event.sender.login == github.repository_owner
+          && !github.event.issue.pull_request)
+      || (github.event.action == 'labeled'
+          && github.event.label.name == 'builder:spec-ready'
+          && github.event.sender.login == github.repository_owner
+          && !github.event.issue.pull_request)
+      || (github.event.action == 'labeled'
+          && github.event.label.name == 'spec:ready-for-review'
           && github.event.sender.login == github.repository_owner
           && !github.event.issue.pull_request)
       || (github.event.action == 'labeled'
