@@ -112,6 +112,10 @@ _Avoid_: Onboarding, runbook
 The short run that answers the owner's `factory-check` label, proving the factory's credentials work. The live check at the end of the setup guide.
 _Avoid_: Smoke test, ping
 
+**Kit**:
+The committed list of files, `factory/kit.json`, that another repository needs to run its own factory, and the `factory.kit export` command that copies them into a checkout of that repository. The copy is a snapshot of this Factory at one commit.
+_Avoid_: Template, fork, installer
+
 **Builder**:
 The planning bot that turns a goal issue into a spec issue and Tickets. It never starts the factory.
 _Avoid_: Planner, Grok bot

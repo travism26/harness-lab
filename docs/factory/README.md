@@ -423,11 +423,39 @@ These stay in code, and a Kind cannot set them, so no Kind can loosen a Brake: t
 reviewer's read-only tools, label names, and the switch rule. The loader refuses any key it does
 not know, which is how a file that adds `max_rework` is stopped.
 
+## Kit
+
+The Kit is the committed list of files another repository needs to run its own factory
+(`factory/kit.json`). One repository still has one factory ([ADR 0008](../adr/0008-one-repo-one-factory-projects-in-projects-dir.md)): the copy is that
+repository's own factory, a snapshot of this one at the commit it was exported from.
+
+```
+uv run python -m factory.kit export --to <path> [--dry-run]
+```
+
+`factory/kit.json` has two groups. `files` are copied as they are: the core workflows (Implement,
+Review, Rework, CI gate, picker, Factory check, Override, clear labels), the preflight action, the
+factory modules those workflows run and everything they import, `factory/labels.json`,
+`factory/kind.json`, their tests and `docs/factory/setup.md`. `excluded` are files left out on
+purpose, each with a one-line reason: the Research path, the Bench, signals, retro, metrics,
+backfill, collect findings, the comment ratchet, and anything that names this repository.
+`tests/factory/test_kit.py` checks that every module is in exactly one group, that `files` is
+closed under imports and workflow commands, that the modules use only the standard library, and
+that no listed file names this repository.
+
+The command refuses, exits 1 and writes nothing when `<path>` is not the top of a git checkout, is
+this checkout, or has uncommitted changes. It also refuses, listing every conflict one per line,
+when any listed file already exists there. Otherwise it copies each file to the same relative path,
+prints one line per file, then `kit from <sha>` and the next steps: edit `factory/kind.json`, write
+the check, and follow the setup guide. `--dry-run` prints the same and writes nothing. The command
+does not commit, push, call GitHub, create credentials or call a model.
+
 ## Pieces
 
 | Piece | File |
 |---|---|
 | Kind file | `factory/kind.json`. See [Kind](#kind) |
+| Kit | `factory/kit.json`, `factory/kit.py` (`export`). See [Kit](#kit) |
 | Kind loader | `factory/kind.py` (`load`, `get`, `KindError`) |
 | Label set and sync | `factory/labels.json`, `factory/sync_labels.py` |
 | Preflight: configuration, daily cap, App token | `.github/actions/factory-preflight/action.yml` |
