@@ -160,10 +160,26 @@ def test_a_spec_is_not_selected():
     assert pick([bare]).issue is None
 
 
-def test_a_child_whose_spec_lacks_owner_implement_is_not_selected():
+def test_a_child_whose_spec_is_ready_is_selected_without_owner_implement():
     spec = _spec(10, (11,), labels=("builder:spec-ready",))
     child = _child(11, 10)
     choice = pick([spec, child])
+    assert choice.issue == 11
+    assert choice.spec == 10
+    assert choice.reason == "selected"
+
+
+def test_a_child_whose_spec_is_not_ready_and_lacks_owner_implement_is_not_selected():
+    spec = _spec(10, (11,), labels=())
+    child = _child(11, 10)
+    choice = pick([spec, child])
+    assert choice.issue is None
+    assert choice.reason == "no approval"
+
+
+def test_a_hand_ticket_with_only_ready_for_agent_is_not_selected():
+    hand = _issue(8, labels=("ready-for-agent",))
+    choice = pick([hand])
     assert choice.issue is None
     assert choice.reason == "no approval"
 
@@ -399,5 +415,40 @@ def test_a_fork_pull_request_on_the_same_branch_name_does_not_park_the_ticket():
 
 def test_an_open_pull_request_on_another_branch_does_not_park_the_ticket():
     plan = _approved_348([_head(353, "docs-secrets-to-svid-explainer")])
+    assert plan["start"] == 349
+    assert plan["reason"] == "selected"
+
+
+def test_a_spec_ready_label_starts_its_eligible_ticket_without_owner_implement():
+    spec = _view(348, "OPEN", ("builder:spec-ready",), sub_issues=(349,))
+    ticket = _view(349, "OPEN", ("ready-for-agent",), parent=348)
+    plan = decide(
+        _Board([spec, ticket]),
+        "o/r",
+        event="issues",
+        action="labeled",
+        label="builder:spec-ready",
+        issue=348,
+        spec="",
+        issue_labels=("builder:spec-ready",),
+    )
+    assert plan["start"] == 349
+    assert plan["comment_on"] == 348
+    assert plan["reason"] == "selected"
+
+
+def test_a_push_to_main_starts_an_already_ready_spec():
+    spec = _view(348, "OPEN", ("builder:spec-ready",), sub_issues=(349,))
+    ticket = _view(349, "OPEN", ("ready-for-agent",), parent=348)
+    plan = decide(
+        _Board([spec, ticket]),
+        "o/r",
+        event="push",
+        action="",
+        label="",
+        issue=None,
+        spec="",
+        issue_labels=(),
+    )
     assert plan["start"] == 349
     assert plan["reason"] == "selected"

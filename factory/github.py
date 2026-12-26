@@ -57,7 +57,7 @@ class GitHub:
         )
 
     def approval(self, repo: str, number: int) -> dict | None:
-        """Who put `owner:implement` on this issue, or on its parent Spec, and when."""
+        """Who marked this issue ready, or its parent Spec, and when."""
         parent = self._parent_number(repo, number)
         event = self._approval_event(repo, parent or number)
         spec = parent
@@ -82,7 +82,12 @@ class GitHub:
             if event.get("event") != "labeled":
                 continue
             name = (event.get("label") or {}).get("name")
-            if name in ("owner:implement", "ready-for-implementation"):
+            if name in (
+                "owner:implement",
+                "ready-for-implementation",
+                "builder:spec-ready",
+                "spec:ready-for-review",
+            ):
                 found = event
         return found
 

@@ -2,7 +2,7 @@
 
 A public, for-fun lab for experimenting with **AI-assisted software engineering**: agent harnesses, autonomous software factories, coding agents like Claude Code, agent identity and observability.
 
-The twist is that the lab mostly runs itself. AI agents find ideas, plan them and build them, and a human approves the spec and merges the PR.
+The twist is that the lab mostly runs itself. AI agents find ideas, plan them and build them, and a human reviews and merges the PR.
 
 The story behind it: [Two Grok Bots, One Software Factory: How My Lab Finds and Builds Its Own Work](https://dev.to/rickjms/two-grok-bots-one-software-factory-how-my-lab-finds-and-builds-its-own-work-2n0h).
 
@@ -13,8 +13,7 @@ flowchart TD
   classDef owner fill:#f4d35e,stroke:#333,color:#111
   S[Scout files a Goal] --> B[Builder claims, grills, specs]
   B --> R[builder:spec-ready]
-  R --> A[Owner adds owner:implement]:::owner
-  A --> T[Builder cuts Tickets with ready-for-agent]
+  R --> T[Builder cuts Tickets with ready-for-agent]
   T --> F[App adds factory:start to the lowest eligible Ticket]
   F --> I[Implement]
   I -->|fails| Z[factory:failed]
@@ -30,9 +29,9 @@ flowchart TD
 
 The owner does three things:
 
-1. Add `owner:implement` to a Spec, or to a hand-written Ticket.
-2. Merge the draft. That closes the Ticket. On `factory:stopped`, fix and merge, or comment `Override:`.
-3. Comment `Retry:` when Implement has added `factory:failed`.
+1. Review and merge the draft. That closes the Ticket. On `factory:stopped`, fix and merge, or comment `Override:`.
+2. Comment `Retry:` when Implement has added `factory:failed`.
+3. Add `owner:implement` to a hand-written Ticket. A Spec starts from `builder:spec-ready`.
 
 ## What we're experimenting with
 

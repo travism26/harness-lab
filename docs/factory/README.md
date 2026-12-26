@@ -14,12 +14,13 @@ fails with a message naming what is missing. It never goes green without doing a
 
 ## How a Ticket moves
 
-1. The owner adds `owner:implement` to a Spec, or to a hand-written Ticket that has no
-   `builder:spec-ready` label and no sub-issues. The factory App adds `factory:start` to one
+1. A Spec marked `builder:spec-ready` authorizes its Tickets. The owner adds
+   `owner:implement` only to a hand-written Ticket that has no `builder:spec-ready`
+   label and no sub-issues. The factory App adds `factory:start` to one
    eligible Ticket: open, `ready-for-agent` when it is a child of a Spec, no open blocker, not
    `factory:failed`, not `factory:run-local`, no open pull request on its `factory/issue-N`
-   branch, and not already started. The lowest issue number wins, across every approved
-   Spec. The factory does not build the Spec. A Ticket with no
+   branch, and not already started. The lowest issue number wins, across every ready
+   Spec and approved hand Ticket. The factory does not build the Spec. A Ticket with no
    `project:` label is factory-root work, scored by the Lab check (`./check`).
    A Project Ticket is unchanged: it also carries one `project:<name>` label. The label names the
    Project (`projects/<name>/`). The name is a safe slug: lowercase letters, digits and single
@@ -161,7 +162,7 @@ What the owner does once:
 1. Add a `project:<name>` row to `factory/labels.json`. The name is a safe slug, such as `ai-gateway`.
 2. Merge that edit, then run `uv run python -m factory.sync_labels --apply` so GitHub has the label.
    Run it without `--apply` first to see the dry run.
-3. Add `owner:implement` to the Ticket, with `project:<name>`. A hand Ticket has no sub-issues.
+3. Add `owner:implement` to the hand Ticket, with `project:<name>`. A hand Ticket has no sub-issues. A Spec starts from `builder:spec-ready`.
 
 From there it is automatic. The agent's prompt tells it to create `projects/<name>/`, including an
 executable `check` that satisfies `CODING_STANDARDS.md`, and that it may edit `GLOSSARY-MAP.md` and,
@@ -327,9 +328,10 @@ Further limits:
 From [ADR 0005](../adr/0005-label-only-factory-start-and-no-secrets-for-forks.md):
 
 - **The factory starts when the App adds `factory:start`.** `implement.yml` runs only when that
-  sender's login is `{repository_owner}-factory[bot]`. The owner adds `owner:implement` on a Spec
-  or a hand Ticket; the owner adding `factory:start` does nothing. Opening an issue starts
-  nothing. `factory-check.yml` runs when the owner adds `owner:check`. `rework.yml` runs on
+  sender's login is `{repository_owner}-factory[bot]`. A Spec starts when it wears
+  `builder:spec-ready`. The owner adds `owner:implement` on a hand Ticket; the owner adding
+  `factory:start` does nothing. Opening an issue starts nothing. Outside users cannot add
+  those labels. `factory-check.yml` runs when the owner adds `owner:check`. `rework.yml` runs on
   `factory:rework` (and on `rework` until sync) added by the factory App or the owner, and only
   on a `factory/*` branch. The CI gate adds that label with the App token, and only on a
   `factory/issue-<N>` draft the App opened.
@@ -563,7 +565,7 @@ The worst stage is the eligible stage that regressed furthest from its baseline.
 | Rework rounds, drafts with rework, stopped | The pull request's `created_at` | `Facts.rework_rounds` and `Facts.escalated`: the bot's `factory:rework-N` or legacy `rework:N`, and the bot's `factory:stopped`, `factory-stopped` or `ready-for-human`. A later `--as-of` can change an earlier week while the draft is still open |
 | Merged with owner commits | `merged_at` | Merges with at least one commit `Facts.owner_commits` does not attribute to the bot |
 | First run passed | The first CI run's `created_at` | The first run named CI on `factory/issue-<N>`, the metrics report's CI column. Pending runs are left out. Failing job names come from every CI run in the week, not only the first |
-| Cycle time | When the interval ended | Queue wait is `ready-for-agent` or `owner:implement` to the bot's `factory:start`. Start to draft is `Facts.start_to_draft`. Draft to first Review PASS ends at the earliest PASS. Draft to merge ends at `merged_at`. The cell is the median and the nearest-rank p90. The slowest stage is the highest median |
+| Cycle time | When the interval ended | Queue wait is `ready-for-agent`, `builder:spec-ready` or `owner:implement` to the bot's `factory:start`. Start to draft is `Facts.start_to_draft`. Draft to first Review PASS ends at the earliest PASS. Draft to merge ends at `merged_at`. The cell is the median and the nearest-rank p90. The slowest stage is the highest median |
 | Bad outcomes | `merged_at` | `reverted`, `followup_fix` or `none`, from `factory/impact_backtest.py`. The note `Sample too small (minimum 5).` is that report's rule |
 | Stuck now | The label's `created_at`, measured to `--as-of` | An open issue or PR whose current factory stage label has been on for longer than `--stuck-days`. Longer than 3 means 4 days is listed and 3 is not |
 
@@ -611,7 +613,7 @@ Ticket moves](#how-a-ticket-moves).
 
 | Label | Who adds it | Meaning |
 |---|---|---|
-| `owner:implement` | Owner | On a Spec, approves its Tickets. On a hand Ticket, approves that issue. Does not itself start Implement |
+| `owner:implement` | Owner | On a hand Ticket, approves that issue. Does not itself start Implement. A Spec starts from `builder:spec-ready` |
 | `factory:start` | Factory App | The only per-Ticket start. Implement runs only when `{repository_owner}-factory[bot]` adds it. Claim removes it |
 | `owner:research` | Owner | Start the factory's research path on this Research request. See [Research path](#research-path) |
 | `factory:in-progress` | Factory | The one-at-a-time lock. Removed when Review has passed and CI is green, after a comment on the Ticket, and when the Ticket closes. Until sync, readers also treat `in-progress` as this lock |
@@ -625,11 +627,11 @@ Ticket moves](#how-a-ticket-moves).
 | `project:<name>` (for example `project:harness`) | Owner, or the Builder when it cuts the Ticket | The Project the Ticket builds. Every folder under `projects/` has a row in `factory/labels.json` (`harness`, `agent-identity`, `ai-gateway`, `agents`, `go-sandbox`, `spring-sandbox`, `ts-sandbox`, `manifest-audit`); a test fails when one lacks it. See [Starting a Project](#starting-a-project) |
 | `scout:ready` | Scout or owner | A Goal ready for the Builder. It does not start the factory |
 | `builder:claimed` | Builder | The Builder has claimed this Goal |
-| `builder:spec-ready` | Builder | The Spec is ready for the owner. It does not start the factory. With sub-issues, it marks a Spec so the factory never builds that issue |
+| `builder:spec-ready` | Builder | The Spec is ready. The factory may start its eligible Tickets. With sub-issues, it marks a Spec so the factory never builds that issue |
 | `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:prototype`, `wayfinder:task` | Owner or a skill | Wayfinder issue kinds. They do not start the factory |
 | `owner:check` | Owner | Run the live check. The check removes it |
 | `owner:retro` | Owner | The proposals issue a Retro produces. The newest one dates the next Retro. See [Running a retro](#running-a-retro) |
-| `ready-for-agent` | Owner, a skill, or the Builder on Tickets it cuts | Triage: fully specified. It does not start the factory. It does make a child of an approved Spec eligible |
+| `ready-for-agent` | Owner, a skill, or the Builder on Tickets it cuts | Triage: fully specified. It does not start the factory. It does make a child of a ready Spec eligible |
 | `needs-triage`, `needs-info`, `ready-for-human`, `wontfix` | Owner | Triage, see [triage-labels.md](../agents/triage-labels.md). `ready-for-factory` is not in this set. Metrics still reads historical removals of it |
 
 To change a label, edit `factory/labels.json` and, from a checkout of `main`, run
