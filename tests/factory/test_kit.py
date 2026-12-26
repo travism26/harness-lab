@@ -17,7 +17,6 @@ FILES: list[str] = LISTED["files"]
 EXCLUDED: dict[str, str] = LISTED["excluded"]
 FACTORY_MODULES = [f for f in FILES if re.fullmatch(r"factory/[a-z_]+\.py", f)]
 WORKFLOWS = [f for f in FILES if f.startswith(".github/workflows/")]
-# Docs that may name this repository.
 NAME_ALLOWLIST = {"docs/factory/setup.md"}
 
 
@@ -27,7 +26,6 @@ def imported(path: str) -> set[str]:
         if isinstance(node, ast.Import):
             names |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom) and node.level:
-            # `from .x import y` inside tests/factory: the sibling must ship too.
             base = Path(path).parent.as_posix()
             names.add(
                 f"relative:{base}/{node.module}.py"
