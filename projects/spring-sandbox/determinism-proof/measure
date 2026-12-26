@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Measures what the Sandbox's check can detect.
+#   measure defects        plant each corpus.json row in a temp copy, run its ./check --json
+#   measure pit [--runs N] run PIT over the domain and web packages N times (default 5)
+# The real tree is never changed. Exits 0 on success, 1 on a failed measurement,
+# 2 on bad usage or when PIT is not configured.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+src=$PWD
+proof=$src/determinism-proof
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+copy_tree() { mkdir -p "$1"; tar -C "$src" --exclude=./build --exclude=./.gradle -cf - . | tar -C "$1" -xf -; }
+
+defects() {
+  local n i id cls file find repl dir json caught stage
+  n=$(python3 -I -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$proof/corpus.json") || return 1
+  printf '| id | class | caught | first failing stage |\n| --- | --- | --- | --- |\n'
+  for ((i = 0; i < n; i++)); do
+    # Fields are read one per line; find and replace are single-line strings.
+    mapfile -t f < <(python3 -I -c 'import json,sys;r=json.load(open(sys.argv[1]))[int(sys.argv[2])];print("\n".join(r[k] for k in ("id","class","file","find","replace")))' "$proof/corpus.json" "$i")
+    id=${f[0]} cls=${f[1]} file=${f[2]} find=${f[3]} repl=${f[4]}
+    dir=$work/$id
+    copy_tree "$dir"
+    if ! python3 -I - "$dir/$file" "$find" "$repl" <<'PY'
+import sys
+path, find, repl = sys.argv[1:4]
+text = open(path).read()
+if text.count(find) != 1:
+    sys.stderr.write("measure: find string occurs %d times in %s: %s\n" % (text.count(find), path, find))
+    sys.exit(1)
+open(path, "w").write(text.replace(find, repl))
+PY
+    then echo "measure: corpus row $id does not match the source" >&2; return 1; fi
+    json=$(cd "$dir" && ./check --json 2> "$dir.log")
+    read -r caught stage < <(python3 -I -c '
+import json,sys
+d=json.loads(sys.argv[1]) if sys.argv[1] else {"stages":[]}
+bad=[s["name"] for s in d["stages"] if s["status"]=="fail"]
+print("yes" if bad else "no", bad[0] if bad else "-")' "$json")
+    printf '| %s | %s | %s | %s |\n' "$id" "$cls" "$caught" "$stage"
+    rm -rf "$dir"
+  done
+}
+
+pit() {
+  local runs=5
+  if [[ ${1:-} == --runs ]]; then runs=${2:-}; shift 2; fi
+  if [[ $# -ne 0 || ! $runs =~ ^[1-9][0-9]*$ ]]; then echo "usage: measure pit [--runs N]" >&2; return 2; fi
+  if ! grep -q 'info.solidsoft.pitest' "$src/build.gradle"; then
+    echo "PIT is not configured in build.gradle" >&2
+    return 2
+  fi
+  local r t0 t1 out line secs=() killed total
+  for ((r = 1; r <= runs; r++)); do
+    t0=$(date +%s.%N)
+    out=$(./gradlew pitest --rerun 2>&1) || { echo "$out" >&2; echo "measure: pitest failed" >&2; return 1; }
+    t1=$(date +%s.%N)
+    secs+=("$(python3 -I -c 'import sys;print("%.1f" % (float(sys.argv[2])-float(sys.argv[1])))' "$t0" "$t1")")
+    line=$(grep -E 'Generated [0-9]+ mutations' <<<"$out" | tail -1)
+  done
+  killed=$(sed -E 's/.*Killed ([0-9]+) .*/\1/' <<<"$line")
+  total=$(sed -E 's/.*Generated ([0-9]+) mutations.*/\1/' <<<"$line")
+  [[ $killed =~ ^[0-9]+$ && $total =~ ^[0-9]+$ ]] || { echo "measure: no PIT summary found" >&2; return 1; }
+  python3 -I -c '
+import sys,statistics
+k,t=int(sys.argv[1]),int(sys.argv[2]); s=[float(x) for x in sys.argv[3:]]
+print("mutations generated: %d, killed: %d, survived or other: %d" % (t,k,t-k))
+print("mutation score: %d of %d killed" % (k,t))
+print("runs: %d" % len(s))
+print("wall seconds: median %.1f, min %.1f, max %.1f" % (statistics.median(s),min(s),max(s)))' "$killed" "$total" "${secs[@]}"
+}
+
+case ${1:-} in
+  defects) [[ $# -eq 1 ]] || { echo "usage: measure defects" >&2; exit 2; }; defects ;;
+  pit) shift; pit "$@" ;;
+  *) echo "usage: determinism-proof/measure defects | pit [--runs N]" >&2; exit 2 ;;
+esac

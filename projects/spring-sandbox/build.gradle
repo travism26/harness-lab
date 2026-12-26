@@ -1,4 +1,14 @@
 buildscript {
+    // PIT's plugin 1.19.0 (the first line that runs on Gradle 9) is published on the Gradle
+    // Plugin Portal only, and settings.gradle lists Maven Central alone, so the jar joins
+    // the locked buildscript classpath from here.
+    repositories {
+        mavenCentral()
+        maven { url = 'https://plugins.gradle.org/m2/' }
+    }
+    dependencies {
+        classpath 'info.solidsoft.gradle.pitest:gradle-pitest-plugin:1.19.0'
+    }
     // Lock the plugin classpath too: projects/spring-sandbox/buildscript-gradle.lockfile
     configurations.classpath { resolutionStrategy.activateDependencyLocking() }
     dependencyLocking { lockMode = LockMode.STRICT }
@@ -9,6 +19,8 @@ plugins {
     id 'checkstyle'
     id 'org.springframework.boot' version '4.2.0'
 }
+
+apply plugin: 'info.solidsoft.pitest'
 
 group = 'lab.springsandbox'
 
@@ -65,4 +77,15 @@ tasks.register('archunit', Test) {
     testClassesDirs = sourceSets.archunit.output.classesDirs
     classpath = sourceSets.archunit.runtimeClasspath
     useJUnitPlatform()
+}
+
+// Mutation testing over the domain and web packages (the proof in determinism-proof/).
+// Not part of ./check. Run it with: ./gradlew pitest
+pitest {
+    pitestVersion = '1.31.1'
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['lab.springsandbox.domain.*', 'lab.springsandbox.web.*']
+    targetTests = ['lab.springsandbox.*']
+    outputFormats = ['XML', 'HTML']
+    timestampedReports = false
 }

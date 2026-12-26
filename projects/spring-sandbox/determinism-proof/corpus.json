@@ -1,0 +1,50 @@
+[
+  {
+    "id": "S-C1",
+    "class": "control",
+    "file": "src/main/java/lab/springsandbox/domain/PassRate.java",
+    "find": "return (int) ((passed * 100L * 2 + total) / (total * 2L));",
+    "replace": "return (int) (passed * 100L / total);",
+    "description": "percent() rounds down instead of half up"
+  },
+  {
+    "id": "S-C2",
+    "class": "control",
+    "file": "src/main/java/lab/springsandbox/domain/PassRate.java",
+    "find": "if (passed < 0 || passed > total) {",
+    "replace": "if (passed < 0) {",
+    "description": "a passed count above total is accepted"
+  },
+  {
+    "id": "S-C3",
+    "class": "control",
+    "file": "src/main/java/lab/springsandbox/web/PassRateController.java",
+    "find": "new Body(rate.passed(), rate.total(), rate.percent())",
+    "replace": "new Body(rate.passed(), rate.total(), rate.passed())",
+    "description": "the endpoint returns passed as percent"
+  },
+  {
+    "id": "S-T1",
+    "class": "target",
+    "file": "src/main/java/lab/springsandbox/domain/PassRate.java",
+    "find": "if (total < 1) {",
+    "replace": "if (total <= 1) {",
+    "description": "a total of exactly 1 is rejected"
+  },
+  {
+    "id": "S-T2",
+    "class": "target",
+    "file": "src/main/java/lab/springsandbox/domain/PassRate.java",
+    "find": "return (int) ((passed * 100L * 2 + total) / (total * 2L));",
+    "replace": "return (int) ((passed * 100 * 2 + total) / (total * 2));",
+    "description": "32-bit overflow: the L suffixes are dropped from percent()"
+  },
+  {
+    "id": "S-T3",
+    "class": "target",
+    "file": "src/main/java/lab/springsandbox/web/PassRateController.java",
+    "find": "@RequestParam int passed",
+    "replace": "@RequestParam(defaultValue = \"0\") int passed",
+    "description": "a missing passed parameter is accepted as 0"
+  }
+]
