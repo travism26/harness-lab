@@ -1,0 +1,115 @@
+{
+  "categories": [
+    {
+      "name": "booster",
+      "case_sensitive": true,
+      "one_hit_per_line": false,
+      "patterns": [
+        {
+          "regex": "(?<![A-Za-z])(IMPORTANT|MUST|CRITICAL)(?![A-Za-z'’])",
+          "reason": "All-caps emphasis words; the post measures a booster at about +11% cost.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        }
+      ]
+    },
+    {
+      "name": "verification-ritual",
+      "case_sensitive": false,
+      "one_hit_per_line": false,
+      "patterns": [
+        {
+          "regex": "double[- ]check",
+          "reason": "A standing double-check ritual; the post measures about +23% cost per ticket.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "verify your work",
+          "reason": "A standing verification ritual; the post measures about +23% cost per ticket.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "check your work again",
+          "reason": "A standing verification ritual; the post measures about +23% cost per ticket.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        }
+      ]
+    },
+    {
+      "name": "mandatory-delegation",
+      "case_sensitive": false,
+      "one_hit_per_line": false,
+      "patterns": [
+        {
+          "regex": "must delegate",
+          "reason": "Mandatory delegation; the post measures about +55% cost.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "always delegate",
+          "reason": "Mandatory delegation; the post measures about +55% cost.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "required to delegate",
+          "reason": "Mandatory delegation; the post measures about +55% cost.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "mandatory delegation",
+          "reason": "Mandatory delegation; the post measures about +55% cost.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "\\b(?:must|always) use the [\\w.-]+ sub-?agent",
+          "reason": "Mandatory delegation to a named sub-agent; the post measures about +55% cost.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        }
+      ]
+    },
+    {
+      "name": "scripted-reasoning",
+      "case_sensitive": false,
+      "one_hit_per_line": false,
+      "patterns": [
+        {
+          "regex": "think step by step",
+          "reason": "Scripted reasoning the model can do unprompted.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "think out loud",
+          "reason": "Scripted reasoning the model can do unprompted.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "think aloud",
+          "reason": "Scripted reasoning the model can do unprompted.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        },
+        {
+          "regex": "<(?:thinking|think|scratchpad|reasoning)\\b[^>]*>",
+          "reason": "An opening reasoning tag that scripts the model's reasoning.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        }
+      ]
+    },
+    {
+      "name": "hidden-budget",
+      "case_sensitive": false,
+      "one_hit_per_line": true,
+      "patterns": [
+        {
+          "regex": "token budget|token limit|max tokens|time budget|time limit|timeout|timebox",
+          "reason": "A limit the model cannot see as a number; exempt when the line shows a digit, $, { or }.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/",
+          "exempt_if_line": "[0-9${}]"
+        },
+        {
+          "regex": "\\b(?:do not|don['’]t|never|not to)\\s+(?:\\w+\\s+){0,2}?(?:tell|show|reveal|mention)\\b[^.\\n]*?\\b(?P<trigger>budget|limit|timeout|timebox)",
+          "reason": "A line that says not to tell the model its budget; no numeric exemption.",
+          "url": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+        }
+      ]
+    }
+  ]
+}
