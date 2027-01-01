@@ -308,3 +308,11 @@ def test_the_audit_lists_every_counted_comment_once() -> None:
     flat = " ".join(header.replace("`", "").split())
     for sentence in AUDIT_HEADER_SENTENCES:
         assert sentence in flat, f"the audit header lacks: {sentence}"
+
+
+def test_rework_checks_out_main_for_the_comment_ratchet() -> None:
+    text = (ROOT / ".github" / "workflows" / "rework.yml").read_text()
+    start = text.index("Check out the PR's branch for the agent")
+    step = text[start : text.index("Read the Ticket's Project", start)]
+    assert "path: work" in step
+    assert "fetch-depth: 0" in step
