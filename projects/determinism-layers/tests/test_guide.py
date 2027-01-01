@@ -288,13 +288,23 @@ def test_complete_guide_passes(tmp_path: Path) -> None:
     root = copy_good(tmp_path)
     for stem in STEMS[1:]:
         shutil.copy(root / PAGE, root / "layers" / f"{stem}.md")
-    (root / "checklist.md").write_text("# Checklist\n", encoding="utf-8")
+    (root / "checklist.md").write_text(
+        "# Checklist\n"
+        "\n"
+        "| Rank | Layer | Step | Effort | Impact | First action | Signal | Why this rank |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        "| 1 | [1](layers/01-codebase-shape.md) | Only step | S | high | Run it. | It passes. | Score. |\n",
+        encoding="utf-8",
+    )
     (root / "guide.json").write_text(
         json.dumps({"layers": list(STEMS), "complete": True}), encoding="utf-8"
     )
     result = run(root)
     assert result.returncode == 0
-    assert result.stdout == "determinism-layers: ok (7 layers, 4 sources)\n"
+    assert (
+        result.stdout
+        == "determinism-layers: ok (7 layers, 4 sources, 1 checklist rows)\n"
+    )
 
 
 def bad_imports(source: str) -> set[str]:
