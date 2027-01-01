@@ -106,6 +106,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           path: work
           persist-credentials: false
+          fetch-depth: 0  # the comment ratchet reads main; a depth-1 branch checkout has no main ref
 
       - name: Read the Ticket's Project
         id: project
