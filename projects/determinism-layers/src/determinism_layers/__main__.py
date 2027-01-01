@@ -36,7 +36,7 @@ def main(argv: Sequence[str]) -> int:
     if findings:
         return 1
     counts = f"{report.layers} layers, {report.sources} sources"
-    if rows:
+    if rows is not None:
         counts += f", {rows} checklist rows"
     print(f"determinism-layers: ok ({counts})")
     return 0

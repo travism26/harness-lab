@@ -1,4 +1,5 @@
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -60,3 +61,12 @@ def test_real_checklist_has_sixteen_rows() -> None:
 
 def test_checklist_header_without_table() -> None:
     assert_only("checklist-notable", "checklist-header")
+
+
+def test_checklist_header_when_only_a_heading(tmp_path: Path) -> None:
+    root = tmp_path / "guide"
+    shutil.copytree(FIXTURES / "checklist-good", root)
+    (root / "checklist.md").write_text("# Checklist\n", encoding="utf-8")
+    result = run(root)
+    assert result.returncode == 1, result.stdout
+    assert rule_ids(result.stderr) == {"checklist-header"}

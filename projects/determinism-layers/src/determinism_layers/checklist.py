@@ -92,8 +92,6 @@ def check_checklist(root: Path) -> ChecklistReport:
     lines = text.splitlines()
     found = _table_rows(lines)
     if found is None:
-        if all(not line.strip() or line.startswith("#") for line in lines):
-            return ChecklistReport((), 0)
         message = "no checklist table found"
         return ChecklistReport((_finding(1, "checklist-header", message),), 0)
     start, rows = found
